@@ -1,0 +1,43 @@
+% Final report, CVPR 2027 author kit (https://github.com/cvpr-org/author-kit)
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage{cvpr}              % camera-ready style: shows the author names
+\input{preamble}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\confName{CVPR}
+\def\confYear{2027}
+
+% ---- report helpers -------------------------------------------------------------------------------------------
+% \pend = a number that comes from the 2a rerun (first 50% of the steps, lambda = 0.02); see README in this folder.
+\newcommand{\pend}{\textcolor{red}{?}}
+% \fig{file}{width}: include a figure; if the file is not there yet, show a box saying which file to copy.
+\newcommand{\fig}[2]{\IfFileExists{figures/#1}{\includegraphics[width=#2]{figures/#1}}%
+  {\fbox{\parbox{#2}{\centering\vspace{1.2em}\textcolor{red}{copy \texttt{figures/\detokenize{#1}} from the cluster}\vspace{1.2em}}}}}
+\newcommand{\sig}[1]{$^{#1}$}
+
+\title{What's Behind the Square? Does Facial Symmetry Help Image Inpainting?}
+
+\author{Albertus Sindhunirmala \qquad Erica Kurniawan \qquad Nicholas Utomo\\ Valeryn Yolanda \qquad Vincent Yennoto\\[2pt]
+Deep Learning, Group 2}
+
+\begin{document}
+\maketitle
+\input{sec/0_abstract}
+\input{sec/1_intro}
+\input{sec/2_related}
+\input{sec/3_method}
+\input{sec/4_setup}
+\input{sec/5_results}
+\input{sec/6_conclusion}
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{main}
+}
+\end{document}

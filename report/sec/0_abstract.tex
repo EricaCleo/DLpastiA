@@ -1,0 +1,12 @@
+\begin{abstract}
+Animal faces are roughly left--right symmetric, so when a square of a face is missing, its mirror image is often still visible.
+We ask whether this cue helps deep inpainting models on AFHQ at $128\times128$ pixels.
+We study it in two model families.
+In a supervised StyleGAN-based inpainter we give the generator the mirrored image as extra input (1a), and add a strict (1b) or a tolerant, shape-only (1c) symmetry loss.
+In RePaint, a training-free diffusion inpainter, we nudge the model's clean-image estimate towards the mirrored visible pixels during sampling (2a).
+Over 1{,}500 test faces, the mirror input improves the GAN's hole LPIPS by 3.3\% when the hole's mirror is fully visible ($p<10^{-12}$), 1.2\% for random squares and nothing measurable for a centred hole, where the mirror is hidden too.
+The symmetry losses add nothing beyond the mirror input, and the tolerant loss keeps more diversity than the strict one.
+For diffusion, a timing study shows that a nudge in the first half of the steps reaches the sample with almost no weight and leaves the fills unchanged, while any late nudge makes them 14--21\% worse and blurrier.
+The supervised GANs beat RePaint on every hole type while running about $400\times$ faster.
+Symmetry is a useful input, but a poor rule to enforce.
+\end{abstract}

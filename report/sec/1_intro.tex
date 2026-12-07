@@ -1,0 +1,31 @@
+\section{Introduction}
+\label{sec:intro}
+
+Image inpainting fills a missing region of an image so that the result looks real and agrees with the visible pixels.
+A hole in a face is a hard case: the viewer knows exactly what an eye or an ear should look like, so a blurry or wrong fill is easy to spot.
+Faces, however, offer a cue that general scenes do not: they are roughly symmetric about a vertical axis.
+If a square covers the left eye, the right eye is often still visible and tells the model much about what is missing.
+
+This report asks one question: \emph{does facial symmetry help image inpainting?}
+We study it on animal faces (AFHQ~\cite{choi2020starganv2}: cats, dogs and wild animals).
+Animal faces are a fair test, because they are symmetric in shape but often not in fur pattern, lighting or pose.
+We use the cue in the two main families of inpainters:
+\begin{itemize}
+\item \textbf{Supervised GAN.} A StyleGAN2-based~\cite{karras2020stylegan2} inpainter in the style of CoModGAN~\cite{zhao2021comodgan}, trained on masked faces (method~1).
+We give it the mirrored image as input (1a), and also add a strict pixel symmetry loss (1b) or a tolerant symmetry loss that only compares rough outlines (1c).
+\item \textbf{Training-free diffusion.} RePaint~\cite{lugmayr2022repaint} with a DDPM~\cite{ho2020ddpm} trained on unmasked faces (method~2).
+We add a mirror nudge (2a) that pulls the model's clean-image estimate towards the mirrored visible pixels during sampling, without any training.
+We also study \emph{when} in the sampling the nudge should act, following the semantic-latent-space analysis of Asyrp~\cite{kwon2023asyrp}.
+\end{itemize}
+Our contributions are:
+(i) a controlled comparison in which every variant is trained for the same number of steps and tested on the same faces and holes, with paired significance tests;
+(ii) three hole types that control how much of the hole's mirror is visible, which tells whether a gain really comes from symmetry;
+(iii) a tolerant, shape-only symmetry loss; and
+(iv) a timing study of the diffusion nudge that explains its effect by the weight with which a nudge reaches the sample.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/hole_types.png}
+  \caption{The three test hole types. Green: hole pixels whose mirrored pixel is visible, the only place where symmetry can help. One-sided holes have a fully visible mirror, random squares 13\% on average, the centre square 2\%.}
+  \label{fig:holes}
+\end{figure}

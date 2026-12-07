@@ -1,0 +1,141 @@
+\section{Results}
+\label{sec:results}
+
+\begin{table*}[t]
+  \caption{Main results on the hole region (LPIPS $\downarrow$, PSNR $\uparrow$, SSIM $\uparrow$, diversity = LPIPS between the $K=3$ fills). GANs: 1{,}500 test faces; RePaint and 2a: 300 faces; same holes for every method. Best learned method per column in bold. \textcolor{red}{?} = filled in from the 2a run (first 50\% of the steps, $\lambda=0.02$). The last-20\% row is an earlier 2a setting, kept because it shows the effect of a late nudge on all three hole types.}
+  \label{tab:main}
+  \centering\small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}l cccc c cccc c cccc@{}}
+    \toprule
+    & \multicolumn{4}{c}{One-sided (mirror visible)} && \multicolumn{4}{c}{Square (random)} && \multicolumn{4}{c}{Centre (mirror hidden)}\\
+    \cmidrule{2-5}\cmidrule{7-10}\cmidrule{12-15}
+    Method & LPIPS & PSNR & SSIM & Div. && LPIPS & PSNR & SSIM & Div. && LPIPS & PSNR & SSIM & Div.\\
+    \midrule
+    Grey fill (reference) & .513 & 12.52 & .213 & -- && .629 & 12.47 & .196 & -- && .675 & 12.51 & .181 & --\\
+    Mirror paste (reference) & .119 & 12.34 & .204 & -- && .357 & 12.25 & .186 & -- && .543 & 12.50 & .177 & --\\
+    \midrule
+    1\phantom{a} StyleGAN baseline & .058 & 17.45 & .424 & .037 && .080 & 16.96 & .411 & .042 && \textbf{.071} & \textbf{17.26} & \textbf{.452} & .035\\
+    1a + mirror input & \textbf{.056} & \textbf{17.51} & \textbf{.430} & .029 && \textbf{.079} & \textbf{17.00} & \textbf{.413} & .037 && \textbf{.071} & 17.24 & .451 & .033\\
+    1b + strict symmetry loss & \textbf{.056} & 17.45 & .425 & .027 && \textbf{.079} & 16.96 & .412 & .035 && .072 & 17.23 & .447 & .032\\
+    1c + tolerant symmetry loss & \textbf{.056} & 17.47 & .427 & .031 && \textbf{.079} & 16.98 & .412 & .038 && \textbf{.071} & 17.24 & .450 & .035\\
+    \midrule
+    2\phantom{a} RePaint & .070 & 16.08 & .357 & .042 && .115 & 14.95 & .308 & .079 && .117 & 14.42 & .278 & .074\\
+    2a + mirror nudge, first 50\% & \pend & \pend & \pend & \pend && \pend & \pend & \pend & \pend && \pend & \pend & \pend & \pend\\
+    \quad\textit{2a variant: last 20\%} & .078 & 16.03 & .348 & .029 && .119 & 14.96 & .300 & .072 && .117 & 14.40 & .281 & .074\\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \fig{gan_examples.png}{0.9\linewidth}
+  \caption{StyleGAN fills on one-sided holes (a cat, a dog and wild animals). Columns: masked input, 1, 1a, 1b, 1c, original. With the mirror input (1a--1c) the missing eye or ear takes the shape of the visible one more often; the strict loss (1b) gives the least varied fills.}
+  \label{fig:gan}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/timing_wild.png}
+  \caption{2a schedules on wild animals, one-sided holes, $\lambda=0.02$, same noise in every column. Nudging in the first 50\% of the steps or until $t_\text{edit}$ gives almost the same fill as RePaint. Nudging in the late steps washes out texture (snow leopard spots) and leaves ghost copies (lion cub's ear); Asyrp's update turns the missing ear into a mirror copy of the visible one. No method recovers the fox's reddish ear, which is not the colour of its mirror partner.}
+  \label{fig:timing}
+\end{figure*}
+
+\Cref{tab:main} gives the main results.
+Two facts frame everything else.
+First, every learned method is far better than the two reference fills, and pasting the mirror is a poor fill even when the whole mirror is visible (LPIPS 0.119 against 0.056 for 1a): animal faces are symmetric in shape, not pixel by pixel.
+Second, the supervised GANs beat RePaint on every hole type in LPIPS, PSNR and SSIM (one-sided LPIPS 0.058 against 0.070), and need 0.03\,s per fill instead of 11.85\,s.
+RePaint's fills are more varied, but its model never sees a hole during training, while the GAN is trained on exactly this task.
+
+\subsection{Symmetry in the GAN (1a, 1b, 1c)}
+
+\begin{table}[t]
+  \caption{Paired comparison with the baseline (1) on the same 1{,}500 faces: mean hole LPIPS ($\times100$) and the relative improvement. $^{***}p<0.001$, $^{**}p<0.01$, $^{*}p<0.05$, n.s.\ = not significant. The last column is the share of the hole whose mirror is visible.}
+  \label{tab:gan}
+  \centering\footnotesize
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    & One-sided & Square & Centre\\
+    \midrule
+    Mirror visible & 100\% & 13\% & 2\%\\
+    \midrule
+    1\phantom{a} baseline & 5.76 & 7.96 & 7.13\\
+    1a mirror input & 5.57 \footnotesize{(+3.3\%\sig{***})} & 7.87 \footnotesize{(+1.2\%\sig{**})} & 7.11 \footnotesize{(+0.4\%, n.s.)}\\
+    1b + strict & 5.63 \footnotesize{(+2.3\%\sig{***})} & 7.92 \footnotesize{(+0.6\%, n.s.)} & 7.17 \footnotesize{($-$0.5\%, n.s.)}\\
+    1c + tolerant & 5.63 \footnotesize{(+2.3\%\sig{***})} & 7.89 \footnotesize{(+0.9\%\sig{*})} & 7.13 \footnotesize{(+0.1\%, n.s.)}\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{The mirror input helps exactly where the mirror is visible.}
+\Cref{tab:gan} compares each variant with the baseline face by face.
+The mirror input (1a) lowers LPIPS by 3.3\% on one-sided holes ($p=6.6\cdot10^{-13}$), by 1.2\% on random squares and by an insignificant 0.4\% on the centre hole.
+The gain follows the share of the hole whose mirror is visible (100\%, 13\%, 2\%).
+This is the pattern expected if the network really reads the mirrored half, and not of a model that is simply better overall; the centre result also shows that the extra input costs nothing when it carries no information.
+PSNR and SSIM move in the same direction (\cref{tab:main}); \cref{fig:gan} shows examples.
+
+\paragraph{The symmetry losses add nothing beyond the mirror input.}
+1b and 1c keep the mirror input and add a symmetry loss.
+Both still beat the baseline on one-sided holes (+2.3\%, $p<10^{-6}$), but both are slightly \emph{worse} than 1a alone, and on random squares only the tolerant loss stays significant (+0.9\%, $p=0.016$, against +0.6\%, n.s., for the strict loss).
+The tolerant loss is never worse than the strict loss: they tie on one-sided holes ($p=0.98$), and 1c is slightly better on squares and centre (7.89 vs.\ 7.92 and 7.13 vs.\ 7.17), though not significantly ($p=0.34$, $p=0.15$).
+The clearer difference is diversity: the strict loss pulls every fill towards the same mirror image and gives the least varied fills of all GANs (0.027 on one-sided holes), while 1c keeps more variety (0.031).
+Telling the network \emph{that} the face is symmetric through a loss is redundant once it can \emph{see} the mirror, and enforcing symmetry where the face is not symmetric costs a little quality.
+
+\subsection{Symmetry in diffusion (2a): when to nudge}
+\label{sec:timing}
+
+\begin{table}[t]
+  \caption{Timing study of the 2a nudge, $\lambda=0.02$ (the best strength for every schedule), one-sided holes, 48 faces, $K=3$, the same noise in every run. $\sum k_t$: total weight with which the nudge reaches the sample (\cref{eq:k}). LPIPS change relative to RePaint (0.0717), positive = worse.}
+  \label{tab:timing}
+  \centering\small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lccr@{}}
+    \toprule
+    Nudge in & Update & $\sum k_t$ & LPIPS vs.\ RePaint\\
+    \midrule
+    First 50\% (\textbf{2a}) & normal & 2.8 & +0.2\% \;n.s.\\
+    First 68\% (until $t_\text{edit}$) & normal & 6.7 & +0.4\% \;n.s.\\
+    Last 20\% & normal & 33.1 & +13.9\%\sig{***}\\
+    Last 50\% & normal & 41.5 & +15.9\%\sig{***}\\
+    Every step & normal & 44.3 & +16.5\%\sig{***}\\
+    First 68\% (Asyrp) & asymmetric & 152.6 & +21.0\%\sig{***}\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/dose.pdf}
+  \caption{The harm of a 2a schedule follows how much nudge actually reaches the sample. Early nudges with the normal update are almost cancelled ($c_1$ is tiny at high noise) and change nothing; late nudges and Asyrp's update reach the sample and make it worse. Grey = not significant.}
+  \label{fig:dose}
+\end{figure}
+
+We ran the nudge with six schedules and five strengths ($\lambda\in\{0.02,0.05,0.1,0.3,1\}$) on one-sided holes, where symmetry should help most, with the same random noise for every run so that all differences come from the nudge alone.
+For every schedule the weakest nudge, $\lambda=0.02$, was the best; stronger nudges were worse for every late schedule (14--73\% worse than RePaint).
+\Cref{tab:timing} lists the best result of each schedule.
+
+\paragraph{No schedule beats RePaint.}
+Nudging in the first half of the steps (our 2a) or until $t_\text{edit}$ gives the same result as RePaint (+0.2\% and +0.4\%, not significant).
+Every schedule that nudges in the late steps is 14--16\% worse, and the full Asyrp recipe is the worst (+21\%).
+
+\paragraph{Why: the nudge's total weight.}
+\Cref{eq:k} explains the ranking.
+With the normal update, a change of $\hat x_0$ reaches the sample with weight $c_1(t)$, which is tiny at high noise and grows as the image becomes clean.
+Summed over the nudged steps, the first half of the schedule gives the nudge a total weight of only 2.8, against 33.1 for the last 20\% of the steps.
+An early nudge is therefore almost cancelled, which is Asyrp's Theorem~1~\cite{kwon2023asyrp}, and what little of it survives is redrawn by the later steps and the resampling.
+\Cref{fig:dose} shows that the harm grows with this total weight across all six schedules.
+Asyrp's update multiplies the early weight by 13--26, so its nudge does reach the sample, and it is the most harmful.
+
+\paragraph{Why late or strong nudges hurt.}
+The nudge pulls the fill towards the mirrored pixels, but a real face is not pixel-symmetric: the fur pattern, lighting and head pose differ between the two sides.
+Pulling towards it averages two different images.
+In the late steps, when the model only adds detail, nothing repairs this average: the fills become blurrier than RePaint's, and since all $K$ fills are pulled to the same target, their diversity collapses (0.042 to 0.029 on one-sided holes for the last-20\% variant, \cref{tab:main}).
+The mirror paste baseline (LPIPS 0.119) is the limit of this pull.
+The strength of an early nudge does not matter much, because almost none of it arrives; only an update that makes it arrive (Asyrp) turns it into a visible edit.
+
+\paragraph{Qualitative.}
+\Cref{fig:timing} shows the same pattern.
+The early schedules (first 50\%, until $t_\text{edit}$) look like RePaint: the nudge has no visible effect, and the fills keep RePaint's sharpness.
+The effect of the mirror becomes visible only when the nudge acts late or with Asyrp's update: there the hole takes on the shape of the other side, but with blurred texture or as a ghost copy, and with Asyrp as an exact mirror of the visible ear.
+The fox shows a limit of the symmetry cue itself: its ears are not the same colour, so even a perfect mirror would be wrong.

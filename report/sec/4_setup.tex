@@ -1,0 +1,48 @@
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Data.}
+AFHQ~\cite{choi2020starganv2} (official split: 14{,}630 training and 1{,}500 test faces, cats, dogs and wild animals), resized from 512 to $128\times128$ and scaled to $[-1,1]$.
+The GANs train on random squares covering 10--40\% of the image, with random horizontal flips.
+
+\paragraph{Test holes.}
+Three hole types (\cref{fig:holes}), fixed by a seed so that every method sees identical holes:
+\emph{one-sided}, a square of 10--25\% of the image lying fully on one half, alternating left and right, so its whole mirror is visible;
+\emph{square}, a random square of 10--40\% anywhere (13\% of the hole has a visible mirror on average);
+\emph{centre}, a fixed 20\% square in the middle (2\%).
+If symmetry helps, the gain should be largest for one-sided holes and vanish for centred ones.
+
+\paragraph{Metrics.}
+All metrics are computed on the hole only.
+LPIPS (AlexNet)~\cite{zhang2018lpips} between $m\odot y$ and $m\odot x$ is the main metric; PSNR (with peak-to-peak range 2) and SSIM~\cite{wang2004ssim} are also reported.
+Each method draws $K=3$ fills per face; quality is averaged over the fills, and \emph{diversity} is the mean pairwise LPIPS between them.
+The GANs are tested on all 1{,}500 test faces.
+RePaint takes 12\,s per fill, so RePaint and 2a are tested on 300 faces spread evenly over the test set.
+Methods are compared on the same faces with a paired test on the per-face LPIPS.
+Two reference fills show the scale of the metrics: mid-grey, and \emph{mirror paste} (copy the mirrored visible pixels into the hole).
+
+\paragraph{Training.}
+\Cref{tab:train} lists the models.
+GANs: Adam ($\beta=(0,0.99)$), learning rate $2\cdot10^{-3}$, batch 32, R1 $\gamma=1$ every 16 steps, EMA generator.
+The baseline (1) was given an 18-hour budget and reached step 128{,}339; 1a, 1b and 1c were trained to exactly the same step, so they all see the same amount of data.
+U-ViT~\cite{bao2023uvit}: patch size 4, width 512, depth 13, 8 heads, batch 16, learning rate $10^{-4}$, mixed precision, 300{,}000 steps (loss $0.436\to0.031$).
+Everything ran on single NVIDIA RTX 5090 GPUs, about 159 GPU-hours in total including discarded experiments.
+
+\begin{table}[t]
+  \caption{Models and training. 1a and 1b were trained at the same time, sharing resources, so their wall-clock time is longer than 1c's for the same number of steps. Time per fill at test time is on one GPU.}
+  \label{tab:train}
+  \centering\small
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{@{}llrrrr@{}}
+    \toprule
+    Model & Used by & Params & Steps & Hours & s/fill \\
+    \midrule
+    Generator (1) & 1 & 46.39\,M & 128{,}339 & 18.0 & 0.03\\
+    Generator (+mirror in) & 1a & 46.39\,M & 128{,}339 & 23.7 & 0.03\\
+    \quad + strict loss & 1b & 46.39\,M & 128{,}339 & 23.7 & 0.03\\
+    \quad + tolerant loss & 1c & 46.39\,M & 128{,}339 & 18.0 & 0.03\\
+    Discriminator & 1--1c & 23.9\,M & -- & -- & --\\
+    U-ViT (DDPM) & 2, 2a & 46.8\,M & 300{,}000 & 4.6 & 11.85\\
+    \bottomrule
+  \end{tabular}
+\end{table}

@@ -1,0 +1,23 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Learned inpainting.}
+Context Encoders~\cite{pathak2016context} first trained a network with a reconstruction and an adversarial loss to fill a square hole.
+Later work improved the convolutions for irregular holes~\cite{liu2018partialconv} and the receptive field~\cite{suvorov2022lama}.
+CoModGAN~\cite{zhao2021comodgan} combines an image encoder with a StyleGAN2 generator~\cite{karras2020stylegan2} so that large holes get sharp and varied fills; our method~1 follows this design.
+For human faces, Li \etal~\cite{li2017generative} add a semantic parsing loss; we instead test a symmetry prior.
+
+\paragraph{Diffusion inpainting.}
+Denoising diffusion models~\cite{ho2020ddpm} can inpaint without retraining.
+RePaint~\cite{lugmayr2022repaint} replaces the visible part of every intermediate sample by the noised real pixels and \emph{resamples} (adds noise and denoises again) so that hole and surroundings agree.
+It is slow but needs no masks at training time.
+We use a U-ViT~\cite{bao2023uvit} backbone and the respaced sampling schedule of Nichol and Dhariwal~\cite{nichol2021improved}.
+
+\paragraph{Guiding diffusion.}
+Asyrp~\cite{kwon2023asyrp} shows that changing only the predicted clean image in the early steps edits the image's layout, and that with the normal DDPM update such a change is mostly cancelled (their Theorem~1).
+They propose an asymmetric update and an editing interval that ends at $t_\text{edit}$.
+We use their analysis to choose and explain when to apply our mirror nudge.
+
+\paragraph{Symmetry.}
+Symmetry is a classic prior in face analysis and has been used to complete occluded or profile faces.
+We test it in a simple, controlled form: as an input, as a loss, and as a sampling-time nudge.
