@@ -10,6 +10,7 @@
 \newcommand{\red}[1]{{\color{red}#1}}
 \newcommand{\todo}[1]{{\color{red}#1}}
 \newcommand{\TODO}[1]{\textbf{\color{red}[TODO: #1]}}
+\usepackage{microtype}
 \makeatletter
 \@ifpackageloaded{lineno}{\ifdefined\IfFormatAtLeastTF\IfFormatAtLeastTF{2025-06-01}{%
   \@ifpackagelater{lineno}{2026/03/08}{}{\@ifpackagelater{lineno}{2026/02/16}{%
@@ -111,7 +112,7 @@ We use their analysis to choose and explain when to apply our mirror nudge.
 \paragraph{Symmetry.}
 Most animals are bilaterally symmetric, and symmetry is a classic prior in face analysis.
 Li \etal~\cite{li2018symmetry} use the symmetric half of a human face to guide deep face completion.
-We test it as an input, as a loss, and as a sampling-time nudge.
+We test it in a simple, controlled form: as an input, as a loss, and as a sampling-time nudge.
 \section{Method}
 \label{sec:method}
 
@@ -281,7 +282,7 @@ Everything ran on single NVIDIA RTX 5090 GPUs, about 159 GPU-hours in total incl
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.82\linewidth]{figures/gan_examples.png}
+  \includegraphics[width=\linewidth]{figures/gan_examples.png}
   \caption{StyleGAN fills on random square holes (two cats, two dogs, two wild animals). All four versions give plausible, sharp fills, and the differences between them are small, in line with \cref{tab:gan}.}
   \label{fig:gan}
 \end{figure}
@@ -298,7 +299,7 @@ Two facts frame everything else.
 First, every learned method is far better than the two reference fills, and pasting the mirror is a poor fill even when the whole mirror is visible (LPIPS 0.119 against 0.056 for 1a): animal faces are symmetric in shape, not pixel by pixel.
 Second, StyleGAN beats RePaint on every hole type in LPIPS, PSNR and SSIM (one-sided LPIPS 0.058 against 0.070), and needs 0.03\,s per fill instead of 11.85\,s.
 Our first 2a setting is worse than RePaint where the mirror is visible (0.078 against 0.070 on one-sided holes) and ties it on centre holes, where there is almost nothing to nudge.
-RePaint's fills are more varied, but its model never sees a hole in training, while the GAN is trained on this exact task.
+RePaint's fills are more varied, but its model never sees a hole during training, while the GAN is trained on exactly this task.
 
 \subsection{Symmetry in the GAN (1a, 1b, 1c)}
 
@@ -325,7 +326,7 @@ RePaint's fills are more varied, but its model never sees a hole in training, wh
 \Cref{tab:gan} compares each variant with the baseline face by face.
 The mirror input (1a) lowers LPIPS by 3.3\% on one-sided holes ($p=6.6\cdot10^{-13}$), by 1.2\% on random squares and by an insignificant 0.4\% on the centre hole.
 The gain follows the share of the hole whose mirror is visible (100\%, 13\%, 2\%).
-This is the pattern expected if the network really reads the mirrored half, not of a model that is simply better overall.
+This is the pattern expected if the network really reads the mirrored half, and not of a model that is simply better overall; the centre result also shows that the extra input costs nothing when it carries no information.
 PSNR and SSIM move in the same direction (\cref{tab:main}); \cref{fig:gan} shows examples.
 
 \paragraph{The symmetry losses add nothing beyond the mirror input.}
@@ -359,7 +360,7 @@ Telling the network \emph{that} the face is symmetric through a loss is redundan
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.9\linewidth]{figures/dose.pdf}
+  \includegraphics[width=\linewidth]{figures/dose.pdf}
   \caption{The harm of a 2a schedule follows how much nudge actually reaches the sample. Early nudges with the normal update are almost cancelled ($c_1$ is tiny at high noise) and change nothing; late nudges and Asyrp's update reach the sample and make it worse. Grey = not significant.}
   \label{fig:dose}
 \end{figure}
@@ -371,7 +372,7 @@ For every schedule the weakest nudge, $\lambda=0.02$, was the best, and stronger
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.92\linewidth]{figures/timing_heatmap.png}
+  \includegraphics[width=\linewidth]{figures/timing_heatmap.png}
   \caption{Hole LPIPS for every nudge schedule (rows) and strength $\lambda$ (columns), one-sided holes, 48 faces, and the change against RePaint without a nudge (0.0717); red = worse. No cell beats RePaint.}
   \label{fig:heatmap}
 \end{figure}
@@ -392,11 +393,12 @@ Asyrp's update multiplies the early weight by 13--26, so its nudge does reach th
 The nudge pulls the fill towards the mirrored pixels, but a real face is not pixel-symmetric: the fur pattern, lighting and head pose differ between the two sides.
 Pulling towards it averages two different images.
 In the late steps, when the model only adds detail, nothing repairs this average: the fills become blurrier than RePaint's, and since all $K$ fills are pulled to the same target, their diversity collapses (0.042 to 0.029 on one-sided holes for 2a, \cref{tab:main}).
+The mirror paste baseline (LPIPS 0.119) is the limit of this pull.
 An early nudge is harmless only while it is weak, because little of it arrives; a strong early nudge (\cref{fig:heatmap}, $\lambda=1$) or an update that makes it arrive (Asyrp) also makes the fills worse.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.9\linewidth]{figures/tradeoff.png}
+  \includegraphics[width=\linewidth]{figures/tradeoff.png}
   \caption{Quality against variety for every schedule and strength (larger marker = stronger nudge). Plain RePaint (star) is already in the best corner: low LPIPS and varied fills.}
   \label{fig:tradeoff}
 \end{figure}
@@ -411,13 +413,14 @@ Early nudges stay near RePaint; Asyrp keeps the variety but loses quality.
 \Cref{fig:timing} shows the same pattern.
 The early schedules (first 50\%, until $t_\text{edit}$) look like RePaint: the nudge has no visible effect, and the fills keep RePaint's sharpness.
 The effect of the mirror becomes visible only when the nudge acts late or with Asyrp's update: there the hole takes on the shape of the other side, but with blurred texture or as a ghost copy, and with Asyrp as an exact mirror of the visible ear.
+The fox shows a limit of the symmetry cue itself: its ears are not the same colour, so even a perfect mirror would be wrong.
 \section{Limitations}
 \label{sec:limits}
 
 The symmetry-loss weight was fixed at 0.1 for both 1b and 1c and not tuned, and both keep the L1 and LPIPS reconstruction terms; a tolerant loss with a smaller weight, or used without the other terms, may behave differently.
 The 2a timing study used 48 faces, and its best strength was chosen on the same faces.
 RePaint and 2a were tested on 300 faces instead of 1{,}500 because they are about 400 times slower.
-All models work at $128\times128$, where an $8\times8$ block of the tolerant loss covers much of an eye.
+All models work at $128\times128$, where an $8\times8$ block of the tolerant loss covers much of an eye; at higher resolution the symmetry cue carries more detail.
 Finally, the mirror is taken about the image's centre line; AFHQ faces are centred and mostly frontal, but for turned heads the two sides do not line up.
 
 \section{Conclusion}
