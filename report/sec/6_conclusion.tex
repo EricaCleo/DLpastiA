@@ -4,7 +4,7 @@
 The symmetry-loss weight was fixed at 0.1 for both 1b and 1c and not tuned, and both keep the L1 and LPIPS reconstruction terms; a tolerant loss with a smaller weight, or used without the other terms, may behave differently.
 The 2a timing study used 48 faces, and its best strength was chosen on the same faces.
 RePaint and 2a were tested on 300 faces instead of 1{,}500 because they are about 400 times slower.
-All models work at $128\times128$, where an $8\times8$ block of the tolerant loss covers much of an eye; at higher resolution the symmetry cue carries more detail.
+All models work at $128\times128$, where an $8\times8$ block of the tolerant loss covers much of an eye.
 Finally, the mirror is taken about the image's centre line; AFHQ faces are centred and mostly frontal, but for turned heads the two sides do not line up.
 
 \section{Conclusion}
