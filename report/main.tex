@@ -14,8 +14,6 @@
 \def\confYear{2027}
 
 % ---- report helpers -------------------------------------------------------------------------------------------
-% \pend = a number that comes from the 2a rerun (first 50% of the steps, lambda = 0.02); see README in this folder.
-\newcommand{\pend}{\textcolor{red}{?}}
 % \fig{file}{width}: include a figure; if the file is not there yet, show a box saying which file to copy.
 \newcommand{\fig}[2]{\IfFileExists{figures/#1}{\includegraphics[width=#2]{figures/#1}}%
   {\fbox{\parbox{#2}{\centering\vspace{1.2em}\textcolor{red}{copy \texttt{figures/\detokenize{#1}} from the cluster}\vspace{1.2em}}}}}

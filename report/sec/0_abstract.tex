@@ -5,8 +5,8 @@ We study it in two model families.
 In a supervised StyleGAN-based inpainter we give the generator the mirrored image as extra input (1a), and add a strict (1b) or a tolerant, shape-only (1c) symmetry loss.
 In RePaint, a training-free diffusion inpainter, we nudge the model's clean-image estimate towards the mirrored visible pixels during sampling (2a).
 Over 1{,}500 test faces, the mirror input improves the GAN's hole LPIPS by 3.3\% when the hole's mirror is fully visible ($p<10^{-12}$), 1.2\% for random squares and nothing measurable for a centred hole, where the mirror is hidden too.
-The symmetry losses add nothing beyond the mirror input, and the tolerant loss keeps more diversity than the strict one.
-For diffusion, a timing study shows that a nudge in the first half of the steps reaches the sample with almost no weight and leaves the fills unchanged, while any late nudge makes them 14--21\% worse and blurrier.
+Adding a symmetry loss on top makes the GAN slightly worse than the mirror input alone, even with our tolerant loss, though the tolerant loss holds up better than the strict one.
+For diffusion, the nudge never helped: our first setting, a light nudge in the last 20\% of the steps, made the fills worse, and a timing study over six schedules and five strengths shows why. An early nudge reaches the sample with almost no weight and only ties with RePaint, while any nudge in the last steps, which shape the final image the most, makes the fills 14--73\% worse and less varied.
 The supervised GANs beat RePaint on every hole type while running about $400\times$ faster.
 Symmetry is a useful input, but a poor rule to enforce.
 \end{abstract}

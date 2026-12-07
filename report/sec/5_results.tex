@@ -2,7 +2,7 @@
 \label{sec:results}
 
 \begin{table*}[t]
-  \caption{Main results on the hole region (LPIPS $\downarrow$, PSNR $\uparrow$, SSIM $\uparrow$, diversity = LPIPS between the $K=3$ fills). GANs: 1{,}500 test faces; RePaint and 2a: 300 faces; same holes for every method. Best learned method per column in bold. \textcolor{red}{?} = filled in from the 2a run (first 50\% of the steps, $\lambda=0.02$). The last-20\% row is an earlier 2a setting, kept because it shows the effect of a late nudge on all three hole types.}
+  \caption{Main results on the hole region (LPIPS $\downarrow$, PSNR $\uparrow$, SSIM $\uparrow$, diversity = LPIPS between the $K=3$ fills). GANs: 1{,}500 test faces; RePaint and 2a: 300 faces; same holes for every method. Best learned method per column in bold. 2a is our first nudge setting (last 20\% of the steps, $\lambda=0.02$); \cref{sec:timing} varies when and how strongly to nudge.}
   \label{tab:main}
   \centering\small
   \setlength{\tabcolsep}{4pt}
@@ -21,18 +21,17 @@
     1c + tolerant symmetry loss & \textbf{.056} & 17.47 & .427 & .031 && \textbf{.079} & 16.98 & .412 & .038 && \textbf{.071} & 17.24 & .450 & .035\\
     \midrule
     2\phantom{a} RePaint & .070 & 16.08 & .357 & .042 && .115 & 14.95 & .308 & .079 && .117 & 14.42 & .278 & .074\\
-    2a + mirror nudge, first 50\% & \pend & \pend & \pend & \pend && \pend & \pend & \pend & \pend && \pend & \pend & \pend & \pend\\
-    \quad\textit{2a variant: last 20\%} & .078 & 16.03 & .348 & .029 && .119 & 14.96 & .300 & .072 && .117 & 14.40 & .281 & .074\\
+    2a + mirror nudge & .078 & 16.03 & .348 & .029 && .119 & 14.96 & .300 & .072 && .117 & 14.40 & .281 & .074\\
     \bottomrule
   \end{tabular}
 \end{table*}
 
-\begin{figure*}[t]
+\begin{figure}[t]
   \centering
-  \fig{gan_examples.png}{0.9\linewidth}
-  \caption{StyleGAN fills on one-sided holes (a cat, a dog and wild animals). Columns: masked input, 1, 1a, 1b, 1c, original. With the mirror input (1a--1c) the missing eye or ear takes the shape of the visible one more often; the strict loss (1b) gives the least varied fills.}
+  \includegraphics[width=\linewidth]{figures/gan_examples.png}
+  \caption{StyleGAN fills on random square holes (two cats, two dogs, two wild animals). All four versions give plausible, sharp fills, and the differences between them are small, in line with \cref{tab:gan}.}
   \label{fig:gan}
-\end{figure*}
+\end{figure}
 
 \begin{figure*}[t]
   \centering
@@ -44,7 +43,8 @@
 \Cref{tab:main} gives the main results.
 Two facts frame everything else.
 First, every learned method is far better than the two reference fills, and pasting the mirror is a poor fill even when the whole mirror is visible (LPIPS 0.119 against 0.056 for 1a): animal faces are symmetric in shape, not pixel by pixel.
-Second, the supervised GANs beat RePaint on every hole type in LPIPS, PSNR and SSIM (one-sided LPIPS 0.058 against 0.070), and need 0.03\,s per fill instead of 11.85\,s.
+Second, StyleGAN beats RePaint on every hole type in LPIPS, PSNR and SSIM (one-sided LPIPS 0.058 against 0.070), and needs 0.03\,s per fill instead of 11.85\,s.
+Our first 2a setting is worse than RePaint where the mirror is visible (0.078 against 0.070 on one-sided holes) and ties it on centre holes, where there is almost nothing to nudge.
 RePaint's fills are more varied, but its model never sees a hole during training, while the GAN is trained on exactly this task.
 
 \subsection{Symmetry in the GAN (1a, 1b, 1c)}
@@ -94,9 +94,9 @@ Telling the network \emph{that} the face is symmetric through a loss is redundan
     \toprule
     Nudge in & Update & $\sum k_t$ & LPIPS vs.\ RePaint\\
     \midrule
-    First 50\% (\textbf{2a}) & normal & 2.8 & +0.2\% \;n.s.\\
+    First 50\% & normal & 2.8 & +0.2\% \;n.s.\\
     First 68\% (until $t_\text{edit}$) & normal & 6.7 & +0.4\% \;n.s.\\
-    Last 20\% & normal & 33.1 & +13.9\%\sig{***}\\
+    Last 20\% (2a, \cref{tab:main}) & normal & 33.1 & +13.9\%\sig{***}\\
     Last 50\% & normal & 41.5 & +15.9\%\sig{***}\\
     Every step & normal & 44.3 & +16.5\%\sig{***}\\
     First 68\% (Asyrp) & asymmetric & 152.6 & +21.0\%\sig{***}\\
@@ -112,16 +112,24 @@ Telling the network \emph{that} the face is symmetric through a loss is redundan
 \end{figure}
 
 We ran the nudge with six schedules and five strengths ($\lambda\in\{0.02,0.05,0.1,0.3,1\}$) on one-sided holes, where symmetry should help most, with the same random noise for every run so that all differences come from the nudge alone.
-For every schedule the weakest nudge, $\lambda=0.02$, was the best; stronger nudges were worse for every late schedule (14--73\% worse than RePaint).
+\Cref{fig:heatmap} shows every combination.
+For every schedule the weakest nudge, $\lambda=0.02$, was the best, and stronger nudges were worse for every schedule: up to 73\% worse than RePaint for the late schedules, and 10\% (first 50\%) and 25\% (until $t_\text{edit}$) at $\lambda=1$ for the early ones.
 \Cref{tab:timing} lists the best result of each schedule.
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/timing_heatmap.png}
+  \caption{Hole LPIPS for every nudge schedule (rows) and strength $\lambda$ (columns), one-sided holes, 48 faces, and the change against RePaint without a nudge (0.0717); red = worse. No cell beats RePaint.}
+  \label{fig:heatmap}
+\end{figure}
+
 \paragraph{No schedule beats RePaint.}
-Nudging in the first half of the steps (our 2a) or until $t_\text{edit}$ gives the same result as RePaint (+0.2\% and +0.4\%, not significant).
-Every schedule that nudges in the late steps is 14--16\% worse, and the full Asyrp recipe is the worst (+21\%).
+Nudging in the first half of the steps or until $t_\text{edit}$ ties with RePaint when the nudge is weak (+0.2\% and +0.4\%, not significant).
+Every schedule that nudges in the late steps is 14--16\% worse, including our first setting, and the full Asyrp recipe is the worst (+21\%).
 
 \paragraph{Why: the nudge's total weight.}
 \Cref{eq:k} explains the ranking.
-With the normal update, a change of $\hat x_0$ reaches the sample with weight $c_1(t)$, which is tiny at high noise and grows as the image becomes clean.
+With the normal update, a change of the guess $P_t$ reaches the sample with weight $c_1(t)$, which is tiny at high noise and grows as the image becomes clean.
 Summed over the nudged steps, the first half of the schedule gives the nudge a total weight of only 2.8, against 33.1 for the last 20\% of the steps.
 An early nudge is therefore almost cancelled, which is Asyrp's Theorem~1~\cite{kwon2023asyrp}, and what little of it survives is redrawn by the later steps and the resampling.
 \Cref{fig:dose} shows that the harm grows with this total weight across all six schedules.
@@ -130,9 +138,22 @@ Asyrp's update multiplies the early weight by 13--26, so its nudge does reach th
 \paragraph{Why late or strong nudges hurt.}
 The nudge pulls the fill towards the mirrored pixels, but a real face is not pixel-symmetric: the fur pattern, lighting and head pose differ between the two sides.
 Pulling towards it averages two different images.
-In the late steps, when the model only adds detail, nothing repairs this average: the fills become blurrier than RePaint's, and since all $K$ fills are pulled to the same target, their diversity collapses (0.042 to 0.029 on one-sided holes for the last-20\% variant, \cref{tab:main}).
+In the late steps, when the model only adds detail, nothing repairs this average: the fills become blurrier than RePaint's, and since all $K$ fills are pulled to the same target, their diversity collapses (0.042 to 0.029 on one-sided holes for 2a, \cref{tab:main}).
 The mirror paste baseline (LPIPS 0.119) is the limit of this pull.
-The strength of an early nudge does not matter much, because almost none of it arrives; only an update that makes it arrive (Asyrp) turns it into a visible edit.
+An early nudge is harmless only while it is weak, because little of it arrives; a strong early nudge (\cref{fig:heatmap}, $\lambda=1$) or an update that makes it arrive (Asyrp) also makes the fills worse.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/tradeoff.png}
+  \caption{Quality against variety for every schedule and strength (larger marker = stronger nudge). Plain RePaint (star) is already in the best corner: low LPIPS and varied fills.}
+  \label{fig:tradeoff}
+\end{figure}
+
+\paragraph{Quality against variety.}
+\Cref{fig:tradeoff} plots each run's LPIPS against the diversity between its fills.
+Plain RePaint already sits in the best corner.
+Late nudges make every fill almost identical (diversity near 0) and raise the error to about 0.12: the model tries too hard to copy the mirror instead of drawing a face.
+Early nudges stay near RePaint; Asyrp keeps the variety but loses quality.
 
 \paragraph{Qualitative.}
 \Cref{fig:timing} shows the same pattern.

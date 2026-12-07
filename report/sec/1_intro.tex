@@ -4,7 +4,7 @@
 Image inpainting fills a missing region of an image so that the result looks real and agrees with the visible pixels.
 A hole in a face is a hard case: the viewer knows exactly what an eye or an ear should look like, so a blurry or wrong fill is easy to spot.
 Faces, however, offer a cue that general scenes do not: they are roughly symmetric about a vertical axis.
-If a square covers the left eye, the right eye is often still visible and tells the model much about what is missing.
+If a square covers the left eye, the right eye is often still visible and tells the model much about what is missing, and symmetry has been used to guide face completion before~\cite{li2018symmetry}.
 
 This report asks one question: \emph{does facial symmetry help image inpainting?}
 We study it on animal faces (AFHQ~\cite{choi2020starganv2}: cats, dogs and wild animals).

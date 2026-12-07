@@ -17,23 +17,26 @@ The generator loss is
 with the non-saturating adversarial loss, the L1 error over the hole, $\mathcal L_{1,\text{hole}}=\sum|y-x|\odot m/(3\sum m)$, and the LPIPS~\cite{zhang2018lpips} distance between $y$ and $x$.
 The discriminator uses lazy R1 regularisation~\cite{mescheder2018r1}.
 
+Every variant below is trained the same way; 1a vs.\ 1 shows what the mirror adds, and 1b and 1c vs.\ 1a show what a symmetry loss adds.
+
 \subsection{Method 1a: mirror input}
 The generator input gets four more channels, the mirrored masked image and the mirrored mask:
 \begin{equation}
 \text{input}_{1a}=\big[\bar x,\;m,\;\mathrm{flip}(\bar x),\;\mathrm{flip}(m)\big].
 \end{equation}
 $\mathrm{flip}(m)$ tells the network where the mirrored pixels are real.
-The network \emph{learns} how much to trust the mirror, for example less for a face seen at an angle.
+No penalty is added, so the network \emph{learns} by itself how much to trust the mirror, for example less for a face seen at an angle.
 The only change is the first layer: 512 extra weights out of 46.4\,M.
 
 \subsection{Method 1b: mirror input + strict symmetry loss}
-On top of 1a, the composite must equal its own mirror image pixel by pixel:
+Same input as 1a, plus an L1 penalty between the composite and its own mirror image, pixel by pixel:
 \begin{equation}
 \mathcal L_\text{sym}^\text{strict}=\operatorname{mean}\,\big|y-\mathrm{flip}(y)\big|,\qquad
 \mathcal L_G^{1b}=\mathcal L_G+0.1\,\mathcal L_\text{sym}^\text{strict}.
 \end{equation}
 
 \subsection{Method 1c: mirror input + tolerant symmetry loss}
+Instead of comparing pixel by pixel, 1c compares a $16\times16$ grid of edge blocks, allows a small shift and weights each block by how symmetric the real face is there.
 Real animal faces are not symmetric pixel by pixel: fur markings, lighting and small turns of the head differ between the two sides.
 The tolerant loss only asks that the \emph{rough shapes} match, and only where the real face is itself symmetric.
 \begin{enumerate}
@@ -52,9 +55,9 @@ The tolerant loss only asks that the \emph{rough shapes} match, and only where t
 \subsection{Method 2: RePaint}
 A DDPM~\cite{ho2020ddpm} $\epsilon_\theta$ is trained on unmasked faces ($T=1000$, linear $\beta$ from $10^{-4}$ to $0.02$).
 At sampling we use 250 respaced steps~\cite{nichol2021improved}.
-At step $t$ the model predicts the clean image $\hat x_0=(x_t-\sqrt{1-\bar\alpha_t}\,\epsilon_\theta(x_t,t))/\sqrt{\bar\alpha_t}$, and the hole is updated with the DDPM posterior,
+At step $t$ the U-ViT guesses the clean face $P_t=(x_t-\sqrt{1-\bar\alpha_t}\,\epsilon_\theta(x_t,t))/\sqrt{\bar\alpha_t}$, and the hole is updated with the DDPM posterior,
 \begin{equation}
-x_{t-1}^\text{hole}=c_1(t)\,\hat x_0+c_2(t)\,x_t+\sigma_t\epsilon,\quad c_1(t)=\frac{\sqrt{\bar\alpha_{t-1}}\,\beta_t}{1-\bar\alpha_t},
+x_{t-1}^\text{hole}=c_1(t)\,P_t+c_2(t)\,x_t+\sigma_t\epsilon,\quad c_1(t)=\frac{\sqrt{\bar\alpha_{t-1}}\,\beta_t}{1-\bar\alpha_t},
 \label{eq:post}
 \end{equation}
 with $c_2(t)=\sqrt{\alpha_t}(1-\bar\alpha_{t-1})/(1-\bar\alpha_t)$ (Ho \etal~\cite{ho2020ddpm}, Eq.~6--7).
@@ -62,17 +65,19 @@ The visible part is replaced by the real pixels noised to level $t-1$.
 Every 10 steps the sampler jumps back and denoises again, 5 times (RePaint's resampling), 1{,}210 reverse steps in total.
 
 \subsection{Method 2a: mirror nudge}
-Before the update, the clean-image estimate is pulled towards the mirrored \emph{real} pixels:
+RePaint cannot take the mirror as an input, so we nudge its guess instead.
+Before the update, the guessed clean face is moved a fraction $\lambda$ of the way towards the mirrored \emph{real} pixels, inside the hole only:
 \begin{equation}
-\tilde x_0=\hat x_0+\lambda\,s\,u\odot\big(\mathrm{flip}(\bar x)-\hat x_0\big),\qquad u=m\odot\mathrm{flip}(1-m).
+\tilde P_t=P_t+\lambda\,s\,u\odot\big(M-P_t\big).
 \label{eq:nudge}
 \end{equation}
-$u$ selects the hole pixels whose mirror is visible, so the target is always real content.
-$s=1-\operatorname{mean}|x-\mathrm{flip}(x)|/2$ over visible mirror pairs is a per-face symmetry score, so asymmetric faces are nudged less.
+$M=\mathrm{flip}(\bar x)$ is the visible pixels mirrored about the vertical centre line.
+$u=m\odot\mathrm{flip}(1-m)$ is 1 in the hole where the mirror partner is visible, so the target is always real content.
+$s=1-\operatorname{mean}|\bar x-M|/2\in[0,1]$, over visible mirror pairs, is a per-face symmetry score, so asymmetric faces are nudged less.
 No training is needed.
-The nudge then enters the update through the same weight as $\hat x_0$:
+The nudge then enters the update through the same weight as $P_t$:
 \begin{equation}
-x_{t-1}^\text{hole}=c_1\hat x_0+c_2x_t+k_t(\tilde x_0-\hat x_0)+\sigma_t\epsilon,
+x_{t-1}^\text{hole}=c_1P_t+c_2x_t+k_t(\tilde P_t-P_t)+\sigma_t\epsilon,
 \label{eq:k}
 \end{equation}
 with $k_t=c_1(t)$ for the normal update.
@@ -82,4 +87,5 @@ Asyrp's asymmetric update~\cite{kwon2023asyrp} instead uses $k_t=\sqrt{\bar\alph
 Asyrp argues that the early steps decide the layout of the image and the late steps only add detail, so an edit should act from the start until $t_\text{edit}$.
 They set $t_\text{edit}$ where the LPIPS between $x$ and its noised version $x_t$ is 0.33.
 Measured on our model with the hole region of training faces, this is the first 68\% of the steps.
-\textbf{Our chosen 2a nudges in the first 50\% of the steps with $\lambda=0.02$}, and \cref{sec:timing} compares it with five other schedules.
+Our first 2a setting, used in the main comparison (\cref{tab:main}), nudged in the \emph{last} 20\% of the steps with $\lambda=0.02$, a light touch on the detail.
+\Cref{sec:timing} then tests when and how strongly to nudge: every step, the first 50\%, the last 50\%, the last 20\%, until $t_\text{edit}$ with the normal update, and until $t_\text{edit}$ with Asyrp's update, each with five strengths.

@@ -1,19 +1,28 @@
 \section{Limitations}
 \label{sec:limits}
 
-The symmetry-loss weight was fixed at 0.1 for both 1b and 1c and not tuned, and both keep the L1 and LPIPS reconstruction terms; a tolerant loss used alone or with another weight may behave differently.
-The 2a timing study used 48 faces, and its best strength was chosen on the same faces, so its numbers are optimistic for 2a; the main evaluation of 2a uses separate faces (300).
+The symmetry-loss weight was fixed at 0.1 for both 1b and 1c and not tuned, and both keep the L1 and LPIPS reconstruction terms; a tolerant loss with a smaller weight, or used without the other terms, may behave differently.
+The 2a timing study used 48 faces, and its best strength was chosen on the same faces.
 RePaint and 2a were tested on 300 faces instead of 1{,}500 because they are about 400 times slower.
 All models work at $128\times128$, where an $8\times8$ block of the tolerant loss covers much of an eye; at higher resolution the symmetry cue carries more detail.
-Finally, AFHQ faces are centred and mostly frontal, which favours the mirror cue; for turned heads the plain left--right flip does not line up the two sides.
+Finally, the mirror is taken about the image's centre line; AFHQ faces are centred and mostly frontal, but for turned heads the two sides do not line up.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
 Does facial symmetry help image inpainting?
 \textbf{As an input, yes; as a rule, no.}
-Giving a StyleGAN inpainter the mirrored image improves its fills by 3.3\% when the mirror of the hole is visible, and the gain shrinks to nothing as the mirror is hidden, which shows that the network really uses the other half of the face.
-Adding a symmetry loss on top brings no further gain; a tolerant, shape-only loss is at least as good as a strict pixel loss and keeps more varied fills, but neither beats the mirror input alone.
-In training-free diffusion, a mirror nudge in the early steps reaches the sample with almost no weight and leaves RePaint's result unchanged, while any nudge that does reach the sample, late or through Asyrp's update, averages the face with a mirror that is not pixel-exact and makes the fills worse and blurrier.
-Across all methods, letting the model decide how much to trust the mirror works; forcing the mirror onto the fill does not.
-The supervised GAN with the mirror input (1a) is both the best and by far the fastest of our inpainters.
+
+\paragraph{StyleGAN.}
+The extra mirror input is useful: it improves the LPIPS score by 3.3\% when the mirror of the hole is visible, and the gain shrinks to nothing as the mirror is hidden, which shows that the network really uses the other half of the face.
+Adding a symmetry penalty to the loss made the results slightly worse than the mirror input alone, which suggests that the penalty is too strict for animal faces, which are symmetric in shape but not in fur, lighting or pose, even in our tolerant form (1c).
+The tolerant loss still held up better than the strict one: on random squares only 1c still beats the baseline, and it keeps more varied fills.
+
+\paragraph{RePaint.}
+The mirror nudge either did not change the result or made it worse ($p<0.001$).
+Nudging time matters: the last denoising steps alter the final image the most, so a nudge there is copied straight into the fill and averages the face with an imperfect mirror, while an early nudge is almost cancelled.
+Although every nudge we tried was worse than plain RePaint, the idea is still worth exploring: a nudge that aligns the mirror axis with the face before pulling, acts on coarse shapes instead of pixels like our tolerant loss, or is learned rather than fixed may avoid the blur that a pixel-level pull causes.
+
+\paragraph{Overall.}
+Letting the model decide how much to trust the mirror works; forcing the mirror onto the fill does not.
+The StyleGAN with the mirror input (1a) is both the best and by far the fastest of our inpainters.

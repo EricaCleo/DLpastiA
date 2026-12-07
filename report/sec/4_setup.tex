@@ -17,7 +17,7 @@ All metrics are computed on the hole only.
 LPIPS (AlexNet)~\cite{zhang2018lpips} between $m\odot y$ and $m\odot x$ is the main metric; PSNR (with peak-to-peak range 2) and SSIM~\cite{wang2004ssim} are also reported.
 Each method draws $K=3$ fills per face; quality is averaged over the fills, and \emph{diversity} is the mean pairwise LPIPS between them.
 The GANs are tested on all 1{,}500 test faces.
-RePaint takes 12\,s per fill, so RePaint and 2a are tested on 300 faces spread evenly over the test set.
+RePaint takes 12\,s per fill, so RePaint and 2a are tested on 300 of these faces, spread evenly over the test set.
 Methods are compared on the same faces with a paired test on the per-face LPIPS.
 Two reference fills show the scale of the metrics: mid-grey, and \emph{mirror paste} (copy the mirrored visible pixels into the hole).
 
@@ -25,7 +25,7 @@ Two reference fills show the scale of the metrics: mid-grey, and \emph{mirror pa
 \Cref{tab:train} lists the models.
 GANs: Adam ($\beta=(0,0.99)$), learning rate $2\cdot10^{-3}$, batch 32, R1 $\gamma=1$ every 16 steps, EMA generator.
 The baseline (1) was given an 18-hour budget and reached step 128{,}339; 1a, 1b and 1c were trained to exactly the same step, so they all see the same amount of data.
-U-ViT~\cite{bao2023uvit}: patch size 4, width 512, depth 13, 8 heads, batch 16, learning rate $10^{-4}$, mixed precision, 300{,}000 steps (loss $0.436\to0.031$).
+U-ViT~\cite{bao2023uvit}: patch size 4, width 512, depth 13, 8 heads, batch 16, learning rate $10^{-4}$, mixed precision, 300{,}000 steps in 4\,h 38\,min (loss $0.436\to0.031$).
 Everything ran on single NVIDIA RTX 5090 GPUs, about 159 GPU-hours in total including discarded experiments.
 
 \begin{table}[t]
