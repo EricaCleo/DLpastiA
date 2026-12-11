@@ -1,7 +1,7 @@
-"""Symmetry losses for the mirror-conditioned GAN (method 4).
+"""Symmetry losses for the mirror-conditioned GAN (methods 1b and 1c).
 
-4b, strict:   mean | y - flip(y) |                  every pixel must equal its mirror partner
-4c, tolerant: only the ROUGH SHAPES must match, and only where the real face is itself symmetric:
+1b, strict:   mean | y - flip(y) |                  every pixel must equal its mirror partner
+1c, tolerant: only the ROUGH SHAPES must match, and only where the real face is itself symmetric:
   1. outlines   E(.)  edge strength of the grey image (Sobel)        -> ignores lighting / brightness differences
   2. coarse     D(.)  average over 8x8 blocks (128 px -> 16 x 16)     -> ignores fur markings and fine detail
   3. shift      compare with the mirror shifted by -1, 0, +1 blocks, keep the best match -> tolerates off-centre faces
@@ -40,7 +40,7 @@ def _mirror_diff(c, d):
 
 
 def tolerant_symmetry_loss(pred, real, cell=8, max_shift=1, tau=1.0, return_parts=False):
-    """4c's symmetry loss (see the module docstring). pred, real: (B,3,H,W) in [-1,1]."""
+    """1c's symmetry loss (see the module docstring). pred, real: (B,3,H,W) in [-1,1]."""
     cr = coarse_outlines(real.detach(), cell)
     scale = cr.mean((1, 2, 3), keepdim=True) + 1e-6           # each face on the same scale (independent of contrast)
     cr = cr / scale
@@ -67,5 +67,5 @@ def tolerant_symmetry_loss(pred, real, cell=8, max_shift=1, tau=1.0, return_part
 
 
 def strict_symmetry_loss(pred):
-    """4b's symmetry loss."""
+    """1b's symmetry loss."""
     return (pred - torch.flip(pred, [3])).abs().mean()

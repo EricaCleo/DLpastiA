@@ -1,4 +1,4 @@
-"""Method 3: StyleGAN non-inversion, CoModGAN-style (supervised).
+"""Method 1: StyleGAN inpainting baseline, CoModGAN-style (supervised). Result name: stylegan_noninversion.
     python scripts/m3_stylegan_noninversion.py train --max-hours 22 --ckpt checkpoints/comod_128.pt
     python scripts/m3_stylegan_noninversion.py eval  --ckpt checkpoints/comod_128.pt --mask one_sided --n 100
 """
@@ -11,7 +11,7 @@ sub = ap.add_subparsers(dest="cmd", required=True)
 t = sub.add_parser("train"); add_gan_train_args(t, "checkpoints/comod_128.pt")
 e = sub.add_parser("eval"); add_eval_args(e)
 e.add_argument("--ckpt", default="checkpoints/comod_128.pt")
-e.add_argument("--name", default=None, help="result name (default: stylegan_noninversion), e.g. stylegan_noninversion_long")
+e.add_argument("--name", default=None, help="result name (default: stylegan_noninversion)")
 a = ap.parse_args()
 
 if a.cmd == "train":

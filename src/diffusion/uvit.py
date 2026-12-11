@@ -1,6 +1,6 @@
 """U-ViT noise predictor (Bao et al., 2023, "All are Worth Words: A ViT Backbone for Diffusion Models").
 All inputs (time step, image patches) are tokens; transformer blocks are connected by LONG SKIP connections
-(U-Net style: early blocks feed late blocks by concatenation + linear). Same interface as EpsUNet: forward(x, t) -> noise.
+(U-Net style: early blocks feed late blocks by concatenation + linear). forward(x, t) -> predicted noise.
 Plain PyTorch (scaled_dot_product_attention); no extra dependencies.
 """
 import math

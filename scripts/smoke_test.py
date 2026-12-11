@@ -1,4 +1,4 @@
-"""Quick CPU smoke test of ALL six methods with tiny models, before using the cluster GPU. Takes a few minutes.
+"""Quick CPU smoke test of all methods (1, 1a, 1b, 1c, 2, 2a) with tiny models, before using the cluster GPU. A few minutes.
     python scripts/smoke_test.py            # LPIPS off (no weight download needed)
     python scripts/smoke_test.py --lpips    # also test LPIPS (needs the AlexNet/LPIPS weights, cached after first use)
 Needs the dataset (data/raw/afhq) for the evaluation parts. Writes nothing into outputs/.
@@ -62,26 +62,7 @@ def _():
         evaluate_tiny(M())
 
 
-@check("method 5 RePaint: train tiny DDPM + sample + evaluate")
-def _():
-    from src.diffusion import EpsUNet, load_eps_model
-    from src.diffusion.train import train_ddpm
-    net = EpsUNet(image_size=S, channels=(32, 64), attn_levels=(1,), layers=1)
-    train_ddpm(net, rand_loader(), TMP / "ddpm.pt", max_steps=4, save_every=4, device="cpu", log_every=100)
-    from src.methods.repaint import RePaint
-    evaluate_tiny(RePaint(load_eps_model(TMP / "ddpm.pt"), steps=5, jump_length=2, resamples=2, device="cpu"))
-
-
-@check("method 6 mirror-guided RePaint (fixed + adaptive)")
-def _():
-    from src.diffusion import load_eps_model
-    from src.methods.mirror_diffusion import MirrorGuidedRePaint
-    for adaptive in (False, True):
-        evaluate_tiny(MirrorGuidedRePaint(load_eps_model(TMP / "ddpm.pt"), lam=0.1, adaptive=adaptive,
-                                          steps=5, jump_length=2, resamples=2, device="cpu"))
-
-
-@check("method 5b U-ViT backbone: train tiny + RePaint + mirror-guided evaluate")
+@check("methods 2 / 2a: train tiny U-ViT DDPM + RePaint + mirror nudge (late, early, Asyrp) evaluate")
 def _():
     from src.diffusion import EpsUViT, load_eps_model
     from src.diffusion.train import train_ddpm
@@ -91,19 +72,9 @@ def _():
     net = load_eps_model(TMP / "uvit.pt")
     assert type(net).__name__ == "EpsUViT"
     evaluate_tiny(RePaint(net, steps=5, jump_length=2, resamples=2, device="cpu"))
-    evaluate_tiny(MirrorGuidedRePaint(net, lam=0.1, adaptive=True, steps=5, jump_length=2, resamples=2, device="cpu"))
-
-
-@check("method 1 MAE: tiny model train + resume + evaluate")
-def _():
-    from src.methods.mae import MAEInpainter, build_mae, load_mae
-    from src.methods.mae_train import train_mae
-    cfg = dict(image_size=S, hidden_size=32, num_hidden_layers=1, num_attention_heads=4, intermediate_size=64,
-               decoder_hidden_size=32, decoder_num_hidden_layers=1, decoder_num_attention_heads=4,
-               decoder_intermediate_size=64, norm_pix_loss=False)
-    train_mae(build_mae(config=cfg), rand_loader(), TMP / "mae.pt", epochs=1, lr=1e-3, device="cpu", log_every=100)
-    train_mae(build_mae(config=cfg), rand_loader(), TMP / "mae.pt", epochs=2, lr=1e-3, device="cpu", log_every=100)  # resumes
-    evaluate_tiny(MAEInpainter(load_mae(TMP / "mae.pt"), device="cpu"))
+    for when, asym in (("late", False), ("early", False), ("early", True)):
+        evaluate_tiny(MirrorGuidedRePaint(net, lam=0.1, guide_frac=0.5, guide_when=when, asymmetric=asym,
+                                          steps=5, jump_length=2, resamples=2, device="cpu"))
 
 
 def gan_cfg(mode):
@@ -117,10 +88,10 @@ def gan_loader():
     return DataLoader(tr, batch_size=8, shuffle=True, drop_last=True)
 
 
-@check("methods 3/4 GAN train (comod, mirror 04a, mirror 04b with symmetry) + resume")
+@check("methods 1 / 1a / 1b / 1c GAN train + resume")
 def _():
     from src.gan import train_gan
-    for mode, sym, name in [("comod", 0.0, "comod"), ("mirror", 0.0, "m04a"), ("mirror", 0.1, "m04b"), ("mirror_aligned", 0.0, "m04c"), ("mirror", 0.1, "m04c_tol")]:
+    for mode, sym, name in [("comod", 0.0, "comod"), ("mirror", 0.0, "m04a"), ("mirror", 0.1, "m04b"), ("mirror", 0.1, "m04c_tol")]:
         ck = TMP / f"{name}.pt"
         train_gan(gan_cfg(mode), gan_loader(), ck, device="cpu", lpips_w=1.0 if a.lpips else 0.0, sym_w=sym,
                   sym_mode="tolerant" if name.endswith("tol") else "strict", max_steps=3, save_every=3, sample_every=100, log_every=100, r1_every=2)
@@ -129,27 +100,22 @@ def _():
         assert torch.load(ck)["step"] == 5
 
 
-@check("methods 3/4 evaluate (comod, mirror 04a/04b)")
+@check("methods 1 / 1a / 1b / 1c evaluate (+ mirror ablation)")
 def _():
     from src.methods.mirror_conditioned import MirrorConditionedInpainter
     from src.methods.stylegan_noninversion import CoModGANInpainter
     evaluate_tiny(CoModGANInpainter.from_ckpt(TMP / "comod.pt", "cpu"))
-    for n in ("m04a", "m04b", "m04c", "m04c_tol"):
+    for n in ("m04a", "m04b", "m04c_tol"):
         evaluate_tiny(MirrorConditionedInpainter.from_ckpt(TMP / f"{n}.pt", "cpu"), "one_sided")
-
-
-@check("method 2 StyleGAN inversion: train unconditional G + invert + evaluate")
-def _():
-    from src.gan import train_gan
-    from src.methods.stylegan_inversion import StyleGANInversion
-    ck = TMP / "uncond.pt"
-    train_gan(gan_cfg("uncond"), gan_loader(), ck, device="cpu", max_steps=3, save_every=3, sample_every=100, log_every=100, r1_every=2)
-    evaluate_tiny(StyleGANInversion.from_ckpt(ck, "cpu", steps=3, use_lpips=a.lpips))
+    m = MirrorConditionedInpainter.from_ckpt(TMP / "m04a.pt", "cpu")
+    for ab in ("blank", "shuffled"):
+        m.ablate = ab
+        evaluate_tiny(m, "one_sided")
 
 
 @check("per-method scripts: command-line interfaces parse")
 def _():
-    for f in ["m1_mae", "m2_stylegan_inversion", "m3_stylegan_noninversion", "m4_mirror_conditioned", "m5_repaint", "m6_mirror_guided_repaint"]:
+    for f in ["m3_stylegan_noninversion", "m4_mirror_conditioned", "m5_repaint", "m6_mirror_guided_repaint"]:
         for sub in ([], ["train"], ["eval"]) if f != "m6_mirror_guided_repaint" else ([], ["eval"]):
             r = subprocess.run([sys.executable, str(ROOT / "scripts" / f"{f}.py"), *sub, "--help"], capture_output=True, text=True)
             assert r.returncode == 0, f"{f} {' '.join(sub)}: {r.stderr[-200:]}"

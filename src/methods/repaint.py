@@ -1,6 +1,6 @@
-"""Method 5: RePaint (unsupervised, zero-shot inpainting with an unconditional DDPM). Slow, stochastic.
+"""Method 2: RePaint (unsupervised, zero-shot inpainting with an unconditional DDPM, U-ViT backbone). Slow, stochastic.
 
-Training: standard DDPM noise-prediction loss on clean AFHQ (no masks): see scripts/train_ddpm.py.
+Training: standard DDPM noise-prediction loss on clean AFHQ (no masks): see scripts/m5_repaint.py train.
 Sampling (Lugmayr et al., 2022). At each reverse step from level t:
   unknown part <- one reverse DDPM step of the model          (invented content)
   known part   <- real pixels noised to level t-1             (correct content)

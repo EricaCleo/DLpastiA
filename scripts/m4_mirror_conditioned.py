@@ -1,9 +1,8 @@
-"""Method 4: Mirror-conditioned StyleGAN (supervised). Variants: 04a = no symmetry loss, 04b = --symmetry 0.1 (strict),
-04c = --symmetry 0.1 --symmetry-mode tolerant (rough shapes only). (--aligned: an earlier, dropped variant.)
-    python scripts/m4_mirror_conditioned.py train --symmetry 0.1 --symmetry-mode tolerant --ckpt checkpoints/mirror_04c_tol_128.pt
-    python scripts/m4_mirror_conditioned.py train --aligned --ckpt checkpoints/mirror_04c_128.pt
-    python scripts/m4_mirror_conditioned.py train --ckpt checkpoints/mirror_04a_128.pt
-    python scripts/m4_mirror_conditioned.py train --symmetry 0.1 --ckpt checkpoints/mirror_04b_128.pt
+"""Methods 1a/1b/1c: StyleGAN with the mirrored input (supervised). Checkpoint / result names keep the old numbering:
+    1a = mirror_04a (mirror input only), 1b = mirror_04b (+ strict symmetry loss), 1c = mirror_04c_tol (+ tolerant loss).
+    python scripts/m4_mirror_conditioned.py train --ckpt checkpoints/mirror_04a_128.pt                                  # 1a
+    python scripts/m4_mirror_conditioned.py train --symmetry 0.1 --ckpt checkpoints/mirror_04b_128.pt                   # 1b
+    python scripts/m4_mirror_conditioned.py train --symmetry 0.1 --symmetry-mode tolerant --ckpt checkpoints/mirror_04c_tol_128.pt  # 1c
     python scripts/m4_mirror_conditioned.py eval  --ckpt checkpoints/mirror_04a_128.pt --name mirror_04a --mask one_sided
 """
 import argparse
@@ -13,10 +12,9 @@ from _common import add_eval_args, add_gan_train_args, gan_train, run_eval
 ap = argparse.ArgumentParser()
 sub = ap.add_subparsers(dest="cmd", required=True)
 t = sub.add_parser("train"); add_gan_train_args(t, "checkpoints/mirror_04a_128.pt")
-t.add_argument("--symmetry", type=float, default=0.0, help="symmetry-loss weight (0 = variant 04a, e.g. 0.1 = 04b)")
+t.add_argument("--symmetry", type=float, default=0.0, help="symmetry-loss weight (0 = 1a, 0.1 = 1b / 1c)")
 t.add_argument("--symmetry-mode", default="strict", choices=["strict", "tolerant"],
-               help="strict = 4b (pixel by pixel); tolerant = 4c (outlines, 16x16, small shift, weighted by the real face)")
-t.add_argument("--aligned", action="store_true", help="variant 04c: mirror the input about the face's own symmetry axis, not the image centre")
+               help="strict = 1b (pixel by pixel); tolerant = 1c (outlines, 16x16, small shift, weighted by the real face)")
 e = sub.add_parser("eval"); add_eval_args(e)
 e.add_argument("--ckpt", default="checkpoints/mirror_04a_128.pt")
 e.add_argument("--name", default="mirror_conditioned", help="result name, e.g. mirror_04a / mirror_04b")
@@ -25,7 +23,7 @@ e.add_argument("--ablate", default="none", choices=["none", "blank", "shuffled"]
 a = ap.parse_args()
 
 if a.cmd == "train":
-    gan_train("mirror_aligned" if a.aligned else "mirror", a, sym_w=a.symmetry, sym_mode=a.symmetry_mode)
+    gan_train("mirror", a, sym_w=a.symmetry, sym_mode=a.symmetry_mode)
 else:
     from _common import device
     from src.methods.mirror_conditioned import MirrorConditionedInpainter

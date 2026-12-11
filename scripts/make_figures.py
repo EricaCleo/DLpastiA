@@ -7,7 +7,7 @@ Writes PNGs to outputs/figures/:
   fig3_quality_vs_speed.png        LPIPS against seconds per image (one-sided holes)
   fig4_lpips_vs_hole_size.png      LPIPS for small to large square holes
   fig5_mirror_gain.png             ablation: LPIPS improvement of 1a / 1b / 1c over plain StyleGAN (1), per hole type
-  fig6_mirror_guidance.png         method 2a: LPIPS and diversity at different mirror-nudge strengths
+The timing-study figures of method 2a are made by scripts/make_timing_figures.py.
 Any figure whose data is missing is skipped with a message; the others are still made.
 """
 import argparse
@@ -31,7 +31,6 @@ from matplotlib.ticker import FuncFormatter
 ap = argparse.ArgumentParser()
 ap.add_argument("--logs", default=str(ROOT / "program-*.log"), help="glob of training logs")
 ap.add_argument("--results", default=str(ROOT / "outputs" / "results_final"))
-ap.add_argument("--sweep", default=str(ROOT / "outputs" / "results"), help="48-face runs incl. the mirror-guidance sweep")
 ap.add_argument("--out", default=str(ROOT / "outputs" / "figures"))
 ap.add_argument("--image-size", type=int, default=128)
 ap.add_argument("--dpi", type=int, default=200)
@@ -41,17 +40,16 @@ OUT = Path(a.out); OUT.mkdir(parents=True, exist_ok=True)
 
 # ---------------- style: one fixed colour per method in every figure (validated categorical palette) ----------------
 INK, INK2, MUTED, GRID, AXIS, SURF = "#0b0b0b", "#3d3c39", "#6b6a65", "#e6e5df", "#b9b8b2", "#ffffff"
-C = {"mae": "#2a78d6", "stylegan_inversion": "#eb6834", "stylegan_noninversion": "#1baf7a",
-     "mirror_04a": "#eda100", "mirror_04b": "#b37900", "mirror_04c": "#f5c95c", "mirror_04c_tol": "#f5c95c",
+C = {"stylegan_noninversion": "#1baf7a", "mirror_04a": "#eda100", "mirror_04b": "#b37900", "mirror_04c_tol": "#f5c95c",
      "repaint_uvit": "#e87ba4", "mirror_guided_repaint_uvit": "#008300"}
-NAME = {"mae": "MAE (1)", "stylegan_inversion": "StyleGAN inversion (2)", "stylegan_noninversion": "StyleGAN (1)",
+NAME = {"stylegan_noninversion": "StyleGAN (1)",
         "mirror_04a": "StyleGAN + mirror input (1a)", "mirror_04b": "StyleGAN + strict symmetry loss (1b)",
-        "mirror_04c": "Mirror StyleGAN, aligned axis (old)", "mirror_04c_tol": "StyleGAN + tolerant symmetry loss (1c)",
+        "mirror_04c_tol": "StyleGAN + tolerant symmetry loss (1c)",
         "repaint_uvit": "RePaint (2)", "mirror_guided_repaint_uvit": "RePaint + late mirror nudge (2a)"}
 MASKS = [("one_sided", "One-sided holes"), ("square", "Random square holes"), ("centre", "Centre holes")]
-# the methods of the report (4c = tolerant symmetry loss; the earlier aligned-mirror variant is not shown)
+# the methods of the report (result names: 1 = stylegan_noninversion, 1a/1b/1c = mirror_04a/04b/04c_tol, 2, 2a)
 METHODS = ["stylegan_noninversion", "mirror_04a", "mirror_04b", "mirror_04c_tol",
-           "repaint_uvit", "mirror_guided_repaint_uvit"]          # MAE and StyleGAN inversion were dropped
+           "repaint_uvit", "mirror_guided_repaint_uvit"]
 METHODS = [m for m in METHODS if m not in a.drop]
 plt.rcParams.update({"font.size": 11, "axes.edgecolor": AXIS, "axes.labelcolor": INK2, "xtick.color": INK2,
                      "ytick.color": INK2, "axes.titlesize": 12, "axes.titleweight": "bold", "axes.titlecolor": INK,
@@ -90,7 +88,6 @@ def parse_logs(pattern):
     runs = {}
     gan_re = re.compile(r"^step (\d+) D ([\d.eE+-]+) (.*?) \| [\d.]+ h")
     dif_re = re.compile(r"^step (\d+) loss ([\d.eE+-]+) \(")
-    mae_re = re.compile(r"^epoch (\d+)/(\d+) step (\d+)/(\d+) loss ([\d.eE+-]+)")
     for f in sorted(glob.glob(pattern)):
         model = None
         for line in open(f, errors="replace"):
@@ -100,38 +97,28 @@ def parse_logs(pattern):
                 if mm:
                     mode = mm.group(1)
                     sym = float(re.search(r"\| sym ([\d.]+)", line).group(1)) if "| sym" in line else 0.0
-                    model = {"uncond": "g_uncond", "comod": "stylegan_noninversion", "mirror_aligned": "mirror_04c"}.get(
-                        mode, "mirror_04b" if sym > 0 else "mirror_04a")
+                    model = "stylegan_noninversion" if mode == "comod" else "mirror_04b" if sym > 0 else "mirror_04a"
                     if "| sym mode tolerant" in line:
                         model = "mirror_04c_tol"
                     if "train masks mix" in line:
-                        model += "_ft"
+                        model = None              # an old fine-tuning run, not part of the report
                 elif "| arch uvit" in line:
                     model = "uvit"
-                elif "| arch unet" in line:
-                    model = "unet"
-                elif "| epochs" in line or "params (M)" in line and "arch" not in line:
-                    model = "mae_or_unet"         # resolved by the kind of step line that follows
+                else:
+                    model = None                  # a run of an earlier, dropped method
                 continue
             if model is None:
                 continue
             g = gan_re.match(line)
-            if g and model not in ("uvit", "unet", "mae_or_unet"):
+            if g and model != "uvit":
                 step = int(g.group(1)); rec = runs.setdefault(model, {})
                 rec.setdefault("D", {})[step] = float(g.group(2))
                 for k, v in re.findall(r"(\w+) ([\d.eE+-]+)", g.group(3)):
                     rec.setdefault(k, {})[step] = float(v)
                 continue
             d = dif_re.match(line)
-            if d:
-                m = "unet" if model == "mae_or_unet" else model
-                runs.setdefault(m, {}).setdefault("loss", {})[int(d.group(1))] = float(d.group(2))
-                continue
-            e = mae_re.match(line)
-            if e:
-                ep, _, i, n, loss = e.groups()
-                x = int(ep) - 1 + int(i) / max(int(n), 1)
-                runs.setdefault("mae", {}).setdefault("loss", {})[round(x, 4)] = float(loss)
+            if d and model == "uvit":
+                runs.setdefault(model, {}).setdefault("loss", {})[int(d.group(1))] = float(d.group(2))
     return runs
 
 
@@ -164,7 +151,7 @@ def fig_training():
     sup = [m for m in ["stylegan_noninversion", "mirror_04a", "mirror_04b", "mirror_04c_tol"] if m in runs]
     if not sup:
         print("fig1b: no supervised GAN logs - skipped"); return
-    ls = {"stylegan_noninversion": "-", "mirror_04a": "-", "mirror_04b": "--", "mirror_04c": ":", "mirror_04c_tol": ":"}
+    ls = {"stylegan_noninversion": "-", "mirror_04a": "-", "mirror_04b": "--", "mirror_04c_tol": ":"}
     fig, axs = plt.subplots(1, 3, figsize=(15, 4.6))
     for ax, metric, title, yl in [(axs[0], "l1", "Hole L1 loss", "L1 in the hole"),
                                   (axs[1], "lpips", "LPIPS loss", "LPIPS"),
@@ -345,45 +332,7 @@ def fig_gain():
     save(fig, "fig5_mirror_gain.png")
 
 
-def fig_guidance():
-    S = load_results(a.sweep)
-    pts = []
-    for (meth, mask), r in S.items():
-        mm = re.match(r"mirror_adaptive_uvit_l([\d.]+)_f([\d.]+)_k(\d+)_a(\d)$", meth)
-        if mm and mask == "one_sided":
-            pts.append((float(mm.group(1)), float(mm.group(2)), int(mm.group(3)), int(mm.group(4)), r))
-        me = re.match(r"mirror_early_uvit_l([\d.]+)_f([\d.]+)$", meth)
-        if me and mask == "one_sided":
-            pts.append((float(me.group(1)), float(me.group(2)), 0, 9, r))        # align flag 9 = early guidance
-    base = S.get(("repaint_uvit", "one_sided"))
-    if not pts or not base:
-        print("fig6: mirror sweep results not found in", a.sweep, "- skipped"); return
-    groups = [("nudge in the last 20% of steps", lambda p: p[1] == 0.2 and p[2] == 0 and p[3] == 0, "#2a78d6", "o", "-"),
-              ("nudge in the last 50% of steps", lambda p: p[1] == 0.5 and p[2] == 0 and p[3] == 0, "#6250d6", "s", "--"),
-              ("with softened edges + aligned axis", lambda p: p[2] > 0 and p[3] == 1 and p[1] <= 0.5, "#008300", "D", ":")]
-    early_cols = ["#eb6834", "#e34948", "#eda100", "#1baf7a", "#e87ba4"]
-    for k, f in enumerate(sorted({p[1] for p in pts if p[3] == 9})):       # one line per EARLY guidance range
-        groups.append((f"nudge in the first {round(f * 100)}% of steps", lambda p, f=f: p[3] == 9 and p[1] == f,
-                       early_cols[k % len(early_cols)], "^", "-"))
-    fig, axs = plt.subplots(1, 2, figsize=(14, 4.8))
-    for ax, key, yl, title in [(axs[0], "lpips", "LPIPS, one-sided holes (lower is better)", "2a: LPIPS against nudge strength"),
-                               (axs[1], "diversity", "diversity between fills (higher = more varied)", "2a: diversity against nudge strength")]:
-        ax.axhline(base[key], color=C["repaint_uvit"], linewidth=2.2, linestyle="-")
-        ax.annotate("RePaint, no nudge (2)", (0, base[key]), xycoords=("axes fraction", "data"), xytext=(6, 5),
-                    textcoords="offset points", ha="left", va="bottom", fontsize=10, color=INK2)
-        for name, sel, col, mk, lsty in groups:
-            g = sorted([p for p in pts if sel(p)], key=lambda p: p[0])
-            if g:
-                ax.plot([p[0] for p in g], [p[4][key] for p in g], color=col, marker=mk, markersize=7, linestyle=lsty, label=name)
-        ax.set_xlabel("nudge strength (lambda)"); ax.set_ylabel(yl); ax.set_title(title, loc="left")
-    h, l = axs[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="lower center", ncol=min(len(l), 3), bbox_to_anchor=(0.5, -0.16))
-    fig.text(0.01, -0.22, "RePaint + mirror nudge (2a), one-sided holes, 48 test faces with 3 fills each.", color=MUTED, fontsize=9)
-    fig.tight_layout(w_pad=3)
-    save(fig, "fig6_mirror_guidance.png")
-
-
-for fn in (fig_training, fig_bars, fig_speed, fig_hole_size, fig_gain, fig_guidance):
+for fn in (fig_training, fig_bars, fig_speed, fig_hole_size, fig_gain):
     try:
         fn()
     except Exception as e:                      # one broken figure must not stop the others

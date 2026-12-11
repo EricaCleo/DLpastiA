@@ -1,4 +1,4 @@
-"""Method 3: StyleGAN non-inversion, CoModGAN-style (supervised). Fast at test time, stochastic.
+"""Method 1: StyleGAN inpainting baseline, CoModGAN-style (supervised). Fast at test time, stochastic.
 
 Encoder reads (masked image + mask = 4 channels); its global vector is co-modulated with the style from z ~ N(0,I);
 a StyleGAN2-style generator (modulated convolutions, encoder skips) outputs the full image. Trained on

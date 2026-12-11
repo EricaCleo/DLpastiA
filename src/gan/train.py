@@ -1,10 +1,9 @@
-"""GAN training (Methods 2, 3, 4). Budget is wall-clock hours; resumable from the checkpoint.
+"""GAN training (methods 1, 1a, 1b, 1c). Budget is wall-clock hours and/or a step count; resumable from the checkpoint.
 
-mode 'uncond' : unconditional StyleGAN2-style generator (Method 2, used for inversion). Loss: non-saturating + R1.
-mode 'comod'  : supervised inpainting generator, input = masked image + mask (Method 3).
-mode 'mirror' : same, plus the flipped masked image and mask (Method 4); sym_w > 0 adds a symmetry loss:
-               sym_mode 'strict' (04b, pixel by pixel) or 'tolerant' (04c, rough shapes only; src/gan/symmetry.py).
-Supervised modes: discriminator sees (composited image, mask); G loss = adversarial + L1 (hole) + LPIPS (+ symmetry).
+mode 'comod'  : inpainting generator, input = masked image + mask (method 1).
+mode 'mirror' : same, plus the flipped masked image and mask (method 1a); sym_w > 0 adds a symmetry loss:
+               sym_mode 'strict' (1b, pixel by pixel) or 'tolerant' (1c, rough shapes only; src/gan/symmetry.py).
+The discriminator sees (composited image, mask); G loss = adversarial + L1 (hole) + LPIPS (+ symmetry); R1 on D.
 """
 import copy
 import time
@@ -14,18 +13,13 @@ import torch
 import torch.nn.functional as F
 
 from .symmetry import strict_symmetry_loss, tolerant_symmetry_loss
-from .augment import diff_augment
 from .inputs import INPUTS
-from .networks import CoModGenerator, Discriminator, UncondGenerator
+from .networks import CoModGenerator, Discriminator
 
 
 def build_models(cfg):
-    if cfg["mode"] == "uncond":
-        G = UncondGenerator(cfg["size"], cfg["z_dim"], cfg["w_dim"], cfg["base"], cfg["cap"], cfg["map_layers"])
-        D = Discriminator(cfg["size"], 3, cfg["base"], cfg["cap"])
-    else:
-        G = CoModGenerator(cfg["size"], INPUTS[cfg["mode"]][1], cfg["z_dim"], cfg["w_dim"], cfg["base"], cfg["cap"], cfg["map_layers"])
-        D = Discriminator(cfg["size"], 4, cfg["base"], cfg["cap"])
+    G = CoModGenerator(cfg["size"], INPUTS[cfg["mode"]][1], cfg["z_dim"], cfg["w_dim"], cfg["base"], cfg["cap"], cfg["map_layers"])
+    D = Discriminator(cfg["size"], 4, cfg["base"], cfg["cap"])
     return G, D
 
 
@@ -45,20 +39,17 @@ def _random_flip(x, m, xm):
 
 def train_gan(cfg, loader, ckpt_path, max_hours=22.0, device="cuda", lr=2e-3, r1_gamma=1.0, adv_w=1.0, l1_w=1.0,
               lpips_w=1.0, sym_w=0.0, sym_mode="strict", flip=True, ema_kimg=10.0, save_every=1000, sample_every=2000, log_every=100,
-              sample_dir=None, r1_every=16, max_steps=None, diffaug=False):
+              sample_dir=None, r1_every=16, max_steps=None):
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
-    mode, supervised = cfg["mode"], cfg["mode"] != "uncond"
-    assert not (diffaug and supervised), "DiffAugment is only wired up for the unconditional generator"
-    aug = diff_augment if diffaug else (lambda t: t)       # applied to everything the discriminator sees
-    build_input = INPUTS[mode][0] if supervised else None
+    build_input = INPUTS[cfg["mode"]][0]
     G, D = build_models(cfg)
     G, D = G.to(device), D.to(device)
     G_ema = copy.deepcopy(G).eval().requires_grad_(False)
     optG = torch.optim.Adam(G.parameters(), lr=lr, betas=(0.0, 0.99), eps=1e-8)
     optD = torch.optim.Adam(D.parameters(), lr=lr, betas=(0.0, 0.99), eps=1e-8)
     lp = None
-    if supervised and lpips_w > 0:
+    if lpips_w > 0:
         import lpips
         lp = lpips.LPIPS(net="alex", verbose=False).to(device).eval().requires_grad_(False)
 
@@ -81,12 +72,9 @@ def train_gan(cfg, loader, ckpt_path, max_hours=22.0, device="cuda", lr=2e-3, r1
 
     def make_fake(x, m, xm):
         z = torch.randn(x.shape[0], cfg["z_dim"], device=device)
-        if supervised:
-            y = G(build_input(xm, m), z)
-            comp = m * y + (1 - m) * x
-            return y, comp, torch.cat([comp, m], 1)
-        y = G(z)
-        return y, y, y
+        y = G(build_input(xm, m), z)
+        comp = m * y + (1 - m) * x
+        return y, comp, torch.cat([comp, m], 1)
 
     t_start, t_seen = time.time(), elapsed
     it = iter(loader)
@@ -99,18 +87,18 @@ def train_gan(cfg, loader, ckpt_path, max_hours=22.0, device="cuda", lr=2e-3, r1
         x, m, xm = x.to(device), m.to(device), xm.to(device)
         if flip:
             x, m, xm = _random_flip(x, m, xm)
-        real_in = torch.cat([x, m], 1) if supervised else x
+        real_in = torch.cat([x, m], 1)
 
         # ---- discriminator
         D.requires_grad_(True)
         with torch.no_grad():
             _, _, fake_in = make_fake(x, m, xm)
-        lossD = F.softplus(D(aug(fake_in))).mean() + F.softplus(-D(aug(real_in))).mean()
+        lossD = F.softplus(D(fake_in)).mean() + F.softplus(-D(real_in)).mean()
         optD.zero_grad(set_to_none=True)
         lossD.backward()
         if step % r1_every == 0:                              # lazy R1 regularisation on real images
             r = real_in.detach().requires_grad_(True)
-            grad, = torch.autograd.grad(D(aug(r)).sum(), r, create_graph=True)
+            grad, = torch.autograd.grad(D(r).sum(), r, create_graph=True)
             r1 = grad.square().sum([1, 2, 3]).mean()
             (r1 * (r1_gamma / 2) * r1_every).backward()
             log["r1"] = r1.item()
@@ -119,19 +107,18 @@ def train_gan(cfg, loader, ckpt_path, max_hours=22.0, device="cuda", lr=2e-3, r1
         # ---- generator
         D.requires_grad_(False)
         y, comp, fake_in = make_fake(x, m, xm)
-        adv = F.softplus(-D(aug(fake_in))).mean()
+        adv = F.softplus(-D(fake_in)).mean()
         lossG = adv_w * adv
         parts = {"adv": adv.item()}
-        if supervised:
-            if l1_w > 0:
-                l1 = ((y - x).abs() * m).sum() / (3 * m.sum() + 1e-6)
-                lossG = lossG + l1_w * l1; parts["l1"] = l1.item()
-            if lp is not None:
-                pl = lp(comp, x).mean()
-                lossG = lossG + lpips_w * pl; parts["lpips"] = pl.item()
-            if sym_w > 0:                                     # 4b: strict, 4c: tolerant (see src/gan/symmetry.py)
-                sym = tolerant_symmetry_loss(comp, x) if sym_mode == "tolerant" else strict_symmetry_loss(comp)
-                lossG = lossG + sym_w * sym; parts["sym"] = sym.item()
+        if l1_w > 0:
+            l1 = ((y - x).abs() * m).sum() / (3 * m.sum() + 1e-6)
+            lossG = lossG + l1_w * l1; parts["l1"] = l1.item()
+        if lp is not None:
+            pl = lp(comp, x).mean()
+            lossG = lossG + lpips_w * pl; parts["lpips"] = pl.item()
+        if sym_w > 0:                                         # 1b: strict, 1c: tolerant (see src/gan/symmetry.py)
+            sym = tolerant_symmetry_loss(comp, x) if sym_mode == "tolerant" else strict_symmetry_loss(comp)
+            lossG = lossG + sym_w * sym; parts["sym"] = sym.item()
         optG.zero_grad(set_to_none=True)
         lossG.backward()
         optG.step()
@@ -151,9 +138,9 @@ def train_gan(cfg, loader, ckpt_path, max_hours=22.0, device="cuda", lr=2e-3, r1
             from torchvision.utils import save_image
             with torch.no_grad():
                 z = torch.randn(x.shape[0], cfg["z_dim"], device=device)
-                out = G_ema(build_input(xm, m), z) if supervised else G_ema(z)
+                out = G_ema(build_input(xm, m), z)
                 n = min(8, x.shape[0])
-                rows = [xm[:n], (m * out + (1 - m) * x)[:n], x[:n]] if supervised else [out[:n]]
+                rows = [xm[:n], (m * out + (1 - m) * x)[:n], x[:n]]
                 save_image((torch.cat(rows) + 1) / 2, Path(sample_dir) / f"step_{step:07d}.png", nrow=n)
         if step % save_every == 0:
             save()

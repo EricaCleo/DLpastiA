@@ -1,11 +1,11 @@
 """Example faces for the mirror model: StyleGAN (1) vs StyleGAN + mirror input (1a), side by side.
 Runs on the LOGIN NODE or a laptop (CPU, a minute): it re-creates the fills for a few test faces with both checkpoints.
-    python scripts/mirror_examples.py                    # one-sided holes, 6 faces where 4a helps most + 6 random faces
+    python scripts/mirror_examples.py                    # one-sided holes, 6 faces where 1a helps most + 6 random faces
     python scripts/mirror_examples.py --mask square --n-best 4 --n-random 4
-Columns: masked input | what 4a sees as its mirror input | method 3 | method 4a | original.
+Columns: masked input | what 1a sees as its mirror input | method 1 | method 1a | original.
 Faces are chosen from the FINAL per-face results (outputs/results_final), so the numbers under each face are the
 evaluation's LPIPS (mean over its 3 fills); the picture shows one new fill per model with the same random code.
-Two pictures are written: the 'best' faces (where 4a improves most) and RANDOM faces (to show the typical case honestly).
+Two pictures are written: the 'best' faces (where 1a improves most) and RANDOM faces (to show the typical case honestly).
 """
 import argparse
 import json
@@ -44,12 +44,12 @@ def per_face(name):
 
 b3, b4 = per_face("stylegan_noninversion"), per_face("mirror_04a")
 common = sorted(set(b3) & set(b4))
-gain = {i: b3[i] - b4[i] for i in common}                         # > 0: 4a has lower (better) LPIPS
+gain = {i: b3[i] - b4[i] for i in common}                         # > 0: 1a has lower (better) LPIPS
 best = sorted(common, key=lambda i: -gain[i])[: a.n_best]
 rng = random.Random(a.seed)
 rand = sorted(rng.sample([i for i in common if i not in best], min(a.n_random, len(common) - len(best))))
 share = sum(g > 0 for g in gain.values()) / len(gain)
-print(f"{a.mask}: 4a better on {100 * share:.0f}% of {len(gain)} faces; best gains {[round(gain[i], 3) for i in best]}")
+print(f"{a.mask}: 1a better on {100 * share:.0f}% of {len(gain)} faces; best gains {[round(gain[i], 3) for i in best]}")
 
 cfg = load_config(); cfg["image_size"] = a.image_size
 _, ds = get_datasets(cfg, mask_type=a.mask)
@@ -85,7 +85,7 @@ def picture(indices, title, fname):
         with torch.no_grad():
             f3 = composite(G3(inp3(xm, m), z).clamp(-1, 1), x, m)[0]
             f4 = composite(G4(inp4(xm, m), z).clamp(-1, 1), x, m)[0]
-        mir = inp4(xm, m)[0, 4:7]                                  # the flipped masked face that 4a receives
+        mir = inp4(xm, m)[0, 4:7]                                  # the flipped masked face that 1a receives
         y = HEAD + 26 + r * (S + CAP + PAD)
         for c, t in enumerate([xm[0], mir, f3, f4, x[0]]):
             img.paste(big(t), (PAD + c * (S + PAD), y))

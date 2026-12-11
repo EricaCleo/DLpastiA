@@ -1,6 +1,6 @@
 """Plot the losses of ONE GAN training run from its log (works while the job is still running). Login node, seconds:
     python scripts/plot_training_log.py program-1866000.log
-    python scripts/plot_training_log.py program-1866000.log --out outputs/figures/training_4c.png
+    python scripts/plot_training_log.py program-1866000.log --out outputs/figures/training_1c.png
 One panel per loss (hole L1, LPIPS, symmetry, adversarial, discriminator, R1), raw values faint, moving average bold.
 """
 import argparse

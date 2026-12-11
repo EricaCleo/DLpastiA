@@ -1,52 +1,57 @@
-# Filling the Missing Square: Supervised vs Unsupervised Inpainting on Animal Faces
+# What's Behind the Square? Does Facial Symmetry Help Image Inpainting?
 
-Deep learning course project. Inpainting a square hole (10-40% of the image) on AFHQ.
+Deep Learning course project (Group 2). We fill a square hole in 128x128 animal faces (AFHQ) and test whether the
+left-right symmetry of faces helps, in a supervised GAN inpainter and in a diffusion inpainter. The report is in `report/`.
 
 ## Methods
-| # | File | Method | Supervision |
-|---|------|--------|-------------|
-| 1 | `src/methods/mae.py` | MAE | self-supervised |
-| 2 | `src/methods/stylegan_inversion.py` | StyleGAN Inversion | unsupervised |
-| 3 | `src/methods/stylegan_noninversion.py` | StyleGAN Non-Inversion | supervised |
-| 4 | `src/methods/mirror_conditioned.py` | Mirror-Conditioned (StyleGAN) | supervised |
-| 5 | `src/methods/repaint.py` | RePaint | unsupervised |
-| 6 | `src/methods/mirror_diffusion.py` | Mirror-Guided RePaint, training-free adaptive guidance (ours) | unsupervised |
+| # | Method | Code | Checkpoint / result name |
+|---|--------|------|--------------------------|
+| 1 | StyleGAN inpainting baseline (CoModGAN-style) | `src/methods/stylegan_noninversion.py`, `scripts/m3_stylegan_noninversion.py` | `comod_128.pt` / `stylegan_noninversion` |
+| 1a | 1 + mirrored input (8 channels) | `src/methods/mirror_conditioned.py`, `scripts/m4_mirror_conditioned.py` | `mirror_04a_128.pt` / `mirror_04a` |
+| 1b | 1a + strict symmetry loss | same, `--symmetry 0.1` | `mirror_04b_128.pt` / `mirror_04b` |
+| 1c | 1a + tolerant symmetry loss | same, `--symmetry 0.1 --symmetry-mode tolerant` | `mirror_04c_tol_128.pt` / `mirror_04c_tol` |
+| 2 | RePaint with a U-ViT diffusion model | `src/methods/repaint.py`, `scripts/m5_repaint.py` | `uvit_128.pt` / `repaint_uvit` |
+| 2a | 2 + mirror nudge on the predicted x0 (training-free) | `src/methods/mirror_diffusion.py`, `scripts/m6_mirror_guided_repaint.py` | `uvit_128.pt` / `mirror_guided_repaint_uvit`, timing study `m6t_*` |
+
+The script and checkpoint names keep the numbering of an earlier plan (m3 to m6, 04a to 04c). The table above maps them
+to the numbering used in the report.
 
 ## Layout
 ```
-configs/data.yaml            dataset + mask settings (shared by all methods)
-scripts/download_data.py     Kaggle download (andrewmvd/animal-faces)
-scripts/prepare_data.py      split sizes; --export real test images for FID
-scripts/run_eval.py          evaluate a method on the fixed test set
-src/data/preprocessing.py    dataset, resize, [-1,1] normalisation, fixed test masks
-src/data/masks.py            square / one-sided / centre masks, compositing
-src/eval/metrics.py          PSNR, SSIM, LPIPS (hole only), FID, diversity
-src/eval/evaluate.py         shared evaluation loop
-src/diffusion/               DDPM schedule, U-Net (diffusers), resumable training, RePaint schedule
-scripts/m1_mae.py ... m6_*.py   ONE SCRIPT PER METHOD, each with `train` and/or `eval` commands
-scripts/smoke_test.py        tiny CPU test of all six methods: run it before using the cluster GPU
-scripts/train_ddpm.py        (older) diffusion training entry point, kept for queued jobs
-src/gan/                     StyleGAN2-style generator/encoder/discriminator in plain PyTorch + GAN training loop
-src/methods/base.py          Inpainter interface: fill(masked, mask, K)
-src/methods/baselines.py     grey fill, mirror paste (sanity baselines)
-src/eval/results.py          save / load per-method metrics -> comparison table
-notebooks/                   one notebook per pipeline (Colab / Kaggle / university GPU):
-  00_data_and_baselines      download, masks, sanity baselines
-  01_mae  02_stylegan_inversion  03_stylegan_noninversion
-  04_mirror_conditioned  05_repaint  06_mirror_guided_repaint
-  07_results                 comparison tables and figures
+configs/data.yaml              dataset, hole and split settings (shared by all methods)
+src/data/                      dataset, [-1,1] normalisation, fixed test holes (random / one-sided / centre)
+src/eval/                      metrics (LPIPS, PSNR, SSIM, FID, diversity), evaluation loop, saved results
+src/gan/                       StyleGAN2-style encoder/generator/discriminator, generator inputs, symmetry losses, training
+src/diffusion/                 DDPM schedule, U-ViT noise predictor, training, RePaint jump schedule
+src/methods/                   one Inpainter per method (fill(masked, mask, K)), plus grey-fill / mirror-paste baselines
+scripts/m3_..m6_*.py           train / eval command per method (see the table)
+scripts/run_eval.py            sanity baselines (grey fill, mirror paste)
+scripts/smoke_test.py          tiny CPU test of every method: run it before using the cluster GPU
+scripts/diffusion_timeline.py  Asyrp t_edit of our diffusion model (when the predicted x0 is decided)
+scripts/diffusion_trajectory.py, make_timing_figures.py, make_dose_figure.py   method 2a timing study and its figures
+scripts/make_figures.py, make_grid.py, mirror_examples.py, analyse_mirror_gain.py, compare_paired.py, show_results.py
+                               result tables, paired tests and figures
+slurm/                         cluster job script, pipeline stages (run_pipeline.sh), environment setup, code sync
+report/                        CVPR-style final report (LaTeX, figures, single-file Overleaf version)
 ```
 
-## Data
-Kaggle `andrewmvd/animal-faces` (official AFHQ split: 14,630 train / 1,500 val, 512x512). Not committed.
+## Reproducing
 ```bash
 pip install -r requirements.txt
 export KAGGLE_API_TOKEN=...     # never commit this
 python scripts/download_data.py
 python scripts/prepare_data.py
-python scripts/run_eval.py --method mirror_paste --n 100
+python scripts/smoke_test.py
 ```
-Test masks are fixed by seed, so every method is scored on identical holes.
+On the cluster every step is a stage of `slurm/run_pipeline.sh`, submitted with `sbatch slurm/run_job.sbatch "bash slurm/run_pipeline.sh <stage>"`:
 
-## Status
-Done: data pipeline, masks, metrics, eval loop, baselines, one notebook per pipeline, Slurm templates, RePaint sampler (Method 5) and mirror guidance (Method 6), DDPM training script. All six methods are implemented and pass the CPU smoke test (`python scripts/smoke_test.py`). Trained so far: diffusion model (Methods 5/6). MAE and the GANs are written but not yet trained at scale.
+| Stage | What it does |
+|-------|--------------|
+| `train_comod`, `train_mirror_04a`, `train_mirror_04b`, `train_mirror_04c_tol` | train 1, 1a, 1b, 1c for the same number of steps |
+| `train_uvit` | train the U-ViT diffusion model used by 2 and 2a |
+| `eval_gan`, `eval_uvit` | 48 test faces per hole type, with saved fills for the pictures |
+| `final_eval` | final numbers: GANs and baselines on all 1,500 test faces, 2 and 2a on 300 faces |
+| `ablate_mirror` | does 1a use the mirror? (mirror channels blanked or taken from another face) |
+| `timing_study` | 2a: six nudge schedules x five strengths on one-sided holes, same noise in every run |
+
+Test holes are fixed by seed, so every method is scored on identical faces and holes.

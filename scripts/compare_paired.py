@@ -1,6 +1,6 @@
 """Compare two methods FACE BY FACE on the final results (same faces, same holes), e.g. does the mirror input help?
     python scripts/compare_paired.py mirror_04a stylegan_noninversion
-    python scripts/compare_paired.py mirror_04c stylegan_noninversion --mask one_sided --metric lpips
+    python scripts/compare_paired.py mirror_04a stylegan_noninversion --mask one_sided --metric lpips
 Prints, per mask type: both means, the mean difference A - B with its standard error, a two-sided p-value (paired
 test, normal approximation) and on how many faces A is better. For LPIPS lower is better; for PSNR/SSIM higher.
 A difference is only worth reporting as real when p is small (below 0.05).

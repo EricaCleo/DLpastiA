@@ -1,15 +1,14 @@
 """Side-by-side picture: masked input | method 1 | method 2 | ... | original, one row per test image.
 Uses the fills saved by the evaluation runs (outputs/samples/<method>_<mask>/NNNNN.png) and rebuilds the masked input and
 the original from the same fixed test masks.
-    python scripts/make_grid.py --mask one_sided --methods mae --rows 8
-    python scripts/make_grid.py --mask one_sided --methods mae --rows 8 --no-original      # masked input | result only
-    python scripts/make_grid.py --mask one_sided --methods mae --rows 8 --separate         # one file per image (masked, result)
-    python scripts/make_grid.py --mask one_sided --methods mae repaint_uvit mirror_repaint_adaptive_uvit --rows 8
+    python scripts/make_grid.py --mask one_sided --n 48 --methods stylegan_noninversion mirror_04a mirror_04b mirror_04c_tol --rows 8
+    python scripts/make_grid.py --mask one_sided --n 48 --methods repaint_uvit --rows 8 --no-original    # masked input | result only
+    python scripts/make_grid.py --mask one_sided --n 48 --methods repaint_uvit --rows 8 --separate       # one file per image
+    python scripts/make_grid.py --mask one_sided --n 48 --methods m6t_repaint m6t_first50_l0.02 m6t_asyrp_l0.02 --rows 8
 Must use the same --n / --image-size as the evaluation runs (defaults: 100 images, 128 px).
 
 File names say what is in them, e.g.
-    outputs/grid_one_sided__masked+mae__n100__no-original.png
-    outputs/grid_square__masked+mae_n48+repaint_uvit+mirror_fixed_uvit+mirror_adaptive_uvit+original__n48.png
+    outputs/grid_one_sided__masked+stylegan_noninversion+mirror_04a+original__n48.png
 and with --separate:  outputs/pairs/<mask>/<mask>__<row>__masked.png , <mask>__<row>__<method>.png
 Column headings use the full method names (see NAMES).
 """
@@ -26,28 +25,19 @@ from PIL import Image, ImageDraw
 from src.data import get_datasets, load_config, to_image
 
 NAMES = {
-    "mae": "MAE (self-supervised ViT)", "mae_n48": "MAE (self-supervised ViT)",
-    "repaint_uvit": "RePaint (2)",
-    "mirror_fixed_uvit": "RePaint + mirror nudge, fixed strength (2a)", "mirror_repaint_fixed_uvit": "RePaint + mirror nudge, fixed strength (2a)",
-    "mirror_adaptive_uvit": "RePaint + mirror nudge (2a)", "mirror_repaint_adaptive_uvit": "RePaint + mirror nudge (2a)",
     "grey_fill": "Grey fill (baseline)", "mirror_paste": "Mirror paste (baseline)",
-    "stylegan_inversion": "StyleGAN inversion", "stylegan_noninversion": "StyleGAN baseline (1)",
+    "stylegan_noninversion": "StyleGAN baseline (1)",
     "mirror_04a": "StyleGAN + mirror input (1a)", "mirror_04b": "StyleGAN + strict symmetry loss (1b)",
-    "mirror_04c": "Mirror StyleGAN, aligned axis (old)",
     "mirror_04c_tol": "StyleGAN + tolerant symmetry loss (1c)",
-    "stylegan_noninversion_long": "StyleGAN non-inversion, trained longer",
-    "mirror_04a_long": "Mirror-conditioned StyleGAN (04a), trained longer",
-    "stylegan_noninversion_ft": "StyleGAN non-inversion, fine-tuned (low lr, harder holes)",
-    "mirror_04a_ft": "Mirror-conditioned StyleGAN (04a), fine-tuned (low lr, harder holes)",
+    "repaint_uvit": "RePaint (2)",
     "mirror_guided_repaint_uvit": "RePaint + mirror nudge (2a)",
-    "mirror_guided_repaint_early_uvit": "RePaint + mirror nudge, early (2a)",
 }
 
 import re
 
 
 def pretty(name):
-    """Full method name for a heading; understands the mirror-sweep folder names (..._l0.05_f0.5_k9_a1)."""
+    """Full method name for a heading; understands the timing-study folder names (m6t_<schedule>_l<lambda>)."""
     if name in NAMES:
         return NAMES[name]
     if name == "m6t_repaint":
@@ -57,24 +47,12 @@ def pretty(name):
         when = {"all": "every step", "first50": "first 50%", "last50": "last 50%", "current": "last 20%",
                 "tedit": "until t_edit", "asyrp": "Asyrp (t_edit + asymmetric)"}.get(t.group(1), t.group(1))
         return f"2a mirror nudge: {when}, strength {t.group(2)}"
-    e = re.match(r"mirror_early_uvit_l([\d.]+)_f([\d.]+)$", name)
-    if e:
-        return f"2a mirror nudge, strength {e.group(1)}, first {round(float(e.group(2)) * 100)}% of steps"
-    h = re.match(r"(mirror_gan|stylegan)_repaint_s([\d.]+)$", name)
-    if h:
-        first = "Mirror-conditioned StyleGAN (04a)" if h.group(1) == "mirror_gan" else "StyleGAN non-inversion"
-        return f"{first} + RePaint refinement (last {round(float(h.group(2)) * 100)}% of steps)"
-    m = re.match(r"mirror_adaptive_uvit_l([\d.]+)_f([\d.]+)_k(\d+)_a(\d)$", name)
-    if m:
-        lam, frac, k, al = m.groups()
-        extra = (", feathered" if int(k) > 0 else "") + (", axis-aligned" if al == "1" else "")
-        return f"2a mirror nudge, strength {lam}, last {round(float(frac) * 100)}% of steps{extra}"
     return name
 
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--mask", default="one_sided", choices=["square", "one_sided", "centre"])
-ap.add_argument("--methods", nargs="+", required=True, help="sample-folder prefixes, e.g. mae repaint_uvit")
+ap.add_argument("--methods", nargs="+", required=True, help="sample-folder prefixes, e.g. stylegan_noninversion repaint_uvit")
 ap.add_argument("--n", type=int, default=100, help="images used by the evaluation run")
 ap.add_argument("--rows", type=int, default=8)
 ap.add_argument("--start", type=int, default=0, help="first row to show (of the 48 faces, rows 0-16 are cats, 17-32 dogs, 33-47 wild animals)")

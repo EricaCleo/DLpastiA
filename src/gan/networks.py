@@ -1,8 +1,7 @@
 """Generators, encoder and discriminator.
 
-CoModGenerator (Methods 3 and 4):  encoder reads (masked image + mask [+ mirrored copies]); its global vector is
+CoModGenerator (methods 1, 1a, 1b, 1c): encoder reads (masked image + mask [+ mirrored copies]); its global vector is
 co-modulated with the style from z, its 4x4 features start the synthesis and its multi-scale features are added as skips.
-UncondGenerator (Method 2, inversion): ordinary StyleGAN2-style generator, z -> image (never sees holes).
 """
 import math
 
@@ -91,16 +90,6 @@ class CoModGenerator(nn.Module):
     def forward(self, x_in, z):
         feats, vec = self.enc(x_in)
         return self.synth(self.comod(torch.cat([self.mapping(z), vec], 1)), feats)
-
-
-class UncondGenerator(nn.Module):
-    def __init__(self, size=128, z_dim=512, w_dim=512, base=16384, cap=512, map_layers=4):
-        super().__init__()
-        self.size, self.z_dim, self.w_dim = size, z_dim, w_dim
-        self.mapping, self.synth = Mapping(z_dim, w_dim, map_layers), Synthesis(size, w_dim, base, cap)
-
-    def forward(self, z):
-        return self.synth(self.mapping(z))
 
 
 class Discriminator(nn.Module):
