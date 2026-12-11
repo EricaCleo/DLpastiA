@@ -1,4 +1,4 @@
-"""Report figure: 2a timing study heatmap, LPIPS change against RePaint for every schedule x strength (one-sided holes,
+"""Report figure: 2a timing study heatmap, LPIPS change against RePaint (0.0717) for every schedule x strength (one-sided holes,
 48 faces, K=3, same noise in every run). Numbers are the timing-study results (outputs/results_timing, see
 scripts/make_timing_figures.py); this script only redraws them at report column width with short row labels.
     python scripts/make_heatmap_figure.py            # -> report/figures/timing_heatmap.png
@@ -25,26 +25,29 @@ ROWS = [
     (r"$t_\mathrm{edit}$", [.072, .073, .076, .083, .090], [0.4, 2.0, 6.3, 16.3, 25.4], ["", "", "**", "***", "***"]),
     ("Asyrp", [.087, .091, .092, .094, .095], [21.0, 26.7, 28.8, 31.1, 33.2], ["***"] * 5),
 ]
-INK, INK2, SURF = "#0b0b0b", "#3d3c39", "#ffffff"
-cmap = LinearSegmentedColormap.from_list("div", ["#257de0", "#efefef", "#ec4647"])   # blue <- gray -> red
+INK, INK2, SURF = "#1a1a1a", "#4a4a4a", "#ffffff"
+# all changes are >= 0 (no cell beats RePaint), so one hue, light -> dark (sequential), not a diverging map
+cmap = LinearSegmentedColormap.from_list("seq", ["#f7f7f7", "#f6c6c0", "#e8837a", "#c8423b"])
 V = 75
 
-plt.rcParams.update({"font.size": 8, "font.family": "DejaVu Sans"})
-fig, ax = plt.subplots(figsize=(3.4, 2.55))
+plt.rcParams.update({"font.size": 8, "font.family": "serif", "font.serif": ["STIXGeneral", "DejaVu Serif"],
+                     "mathtext.fontset": "stix"})
+fig, ax = plt.subplots(figsize=(3.3, 2.1))
 d = np.array([r[2] for r in ROWS])
-ax.imshow(d, cmap=cmap, vmin=-V, vmax=V, aspect="auto")
+ax.imshow(d, cmap=cmap, vmin=0, vmax=V, aspect="auto")
 for i, (_, lp, ch, st) in enumerate(ROWS):
     for j in range(len(LAMS)):
-        ax.text(j, i, f"{lp[j]:.3f}\n{ch[j]:+.1f}%{st[j]}", ha="center", va="center", fontsize=6.1,
-                color=INK, linespacing=1.15)
-ax.set_xticks(range(len(LAMS))); ax.set_xticklabels(LAMS)
+        dark = ch[j] > 0.8 * V                                  # white text only on the darkest cells (contrast)
+        ax.text(j, i, f"+{ch[j]:.1f}%{st[j]}", ha="center", va="center", fontsize=7, color=SURF if dark else INK)
+ax.set_xticks(range(len(LAMS))); ax.set_xticklabels([rf"${l}$" for l in LAMS])
 ax.set_yticks(range(len(ROWS))); ax.set_yticklabels([r[0] for r in ROWS])
 ax.set_xlabel(r"nudge strength $\lambda$", color=INK2)
-ax.tick_params(length=0, colors=INK2)
-for s in ax.spines.values():
-    s.set_visible(False)
+ax.xaxis.set_label_position("top"); ax.xaxis.tick_top()
+ax.tick_params(length=0, colors=INK2, labelsize=8)
+for s_ in ax.spines.values():
+    s_.set_visible(False)
 ax.set_xticks(np.arange(-.5, len(LAMS)), minor=True); ax.set_yticks(np.arange(-.5, len(ROWS)), minor=True)
-ax.grid(which="minor", color=SURF, linewidth=2)                                   # 2px surface gap between cells
+ax.grid(which="minor", color=SURF, linewidth=1.5)                                 # thin surface gap between cells
 ax.tick_params(which="minor", length=0)
 fig.tight_layout(pad=0.2)
 fig.savefig(a.out, dpi=400, facecolor=SURF)
